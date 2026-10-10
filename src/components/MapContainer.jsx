@@ -20,7 +20,9 @@ import { fetchAcledEvents } from '../services/acled.js';
 import { fetchFloodOps } from '../services/flood.js';
 import { useLiveResource } from '../hooks/useLiveResource';
 import { EO_TILE_LAYERS, getEoLayerById } from '../services/eoTiles';
-import { getRegion, REGION_MAX_BOUNDS, REGION_MIN_ZOOM, REGION_MAX_ZOOM } from '../data/regions.js';
+import { fetchWind } from '../services/wind';
+import { windArrows } from '../utils/windArrows';
+import { getRegion, REGION_MAX_BOUNDS, REGION_MIN_ZOOM, REGION_MAX_ZOOM, REGION_FIT_BOUNDS } from '../data/regions.js';
 import { setFlightCount } from '../services/flightCountBus.js';
 import { setVesselCount } from '../services/vesselCountBus.js';
 import { useTrafficAnimator, EMPTY_TRAFFIC } from '../hooks/useInterpolatedTraffic.js';
@@ -560,8 +562,17 @@ const MapContainer = ({
     const jaxaAerosolLayerActive = activeLayers.includes('jaxa-aerosol');
 
     useEffect(() => {
-        dispatchViewState({ type: 'target', viewTarget, minZoom, maxZoom });
-    }, [viewTarget, minZoom, maxZoom]);
+        // Fitted theaters: let MapLibre solve centre + zoom for the actual
+        // container, so the same box frames correctly on a phone and a wall.
+        // Falls back to the fixed view until the map has loaded.
+        const fitBox = REGION_FIT_BOUNDS[viewMode];
+        const map = mapReady ? mapRef.current?.getMap?.() : null;
+        const camera = fitBox && map ? map.cameraForBounds(fitBox, { padding: 16 }) : null;
+        const target = camera
+            ? { ...viewTarget, longitude: camera.center.lng, latitude: camera.center.lat, zoom: camera.zoom }
+            : viewTarget;
+        dispatchViewState({ type: 'target', viewTarget: target, minZoom, maxZoom });
+    }, [viewTarget, viewMode, mapReady, minZoom, maxZoom]);
 
     useEffect(() => {
         if (!weatherLayerActive) return undefined;
@@ -687,6 +698,13 @@ const MapContainer = ({
         intervalMs: 10 * 60 * 1000,
         isUsable: hasFeatureData
     });
+    const windResource = useLiveResource(useCallback(() => fetchWind(viewMode), [viewMode]), {
+        cacheKey: `map:wind:${viewMode}`,
+        enabled: activeLayers.includes('wind'),
+        intervalMs: 15 * 60 * 1000,
+        isUsable: hasFeatureData
+    });
+    const windArrowData = useMemo(() => windArrows(windResource.data), [windResource.data]);
     const infraResource = useLiveResource(useCallback(() => fetchInfrastructure(), []), {
         cacheKey: 'map:infrastructure',
         enabled: activeLayers.includes('infrastructure'),
@@ -791,12 +809,17 @@ const MapContainer = ({
         return Math.floor(hrs / 24) + 'd old';
     };
     const firmsMeta = firmsData?.meta;
-    const firmsLive = firmsMeta?.source === 'nasa-firms-live';
+    const firmsPublic = firmsMeta?.source === 'nasa-firms-public-24h';
+    const firmsLive = firmsMeta?.source === 'nasa-firms-live' || firmsPublic;
     const firmsCount = firmsData?.features?.length ?? 0;
     const firmsCoverage = firmsMeta?.coverage === 'partial'
         ? ' · partial ' + firmsMeta.requestsAnswered + '/' + firmsMeta.requestsAttempted + ' regions'
         : '';
-    const firmsSourceLabel = firmsLive
+    const firmsSourceLabel = firmsPublic
+        ? (firmsMeta?.capped
+            ? `${firmsCount.toLocaleString()} strongest of ${Number(firmsMeta.detectedInBox).toLocaleString()} fires · VIIRS · past 24 h`
+            : `${firmsCount.toLocaleString()} fires · VIIRS · past 24 h`)
+        : firmsLive
         ? firmsCount + ' thermal · VIIRS · ' + (ageLabel(firmsMeta?.fetchedAt) || 'age unknown') + firmsCoverage
         : firmsMeta?.source === 'no_firms_key' ? 'Thermal: no FIRMS key — nothing shown'
             : firmsResource.isLoading ? 'Loading thermal…'
@@ -1172,6 +1195,25 @@ const MapContainer = ({
                 )}
 
                 {/* FIRMS Fire/Strike Layer */}
+                {/* Surface wind, drawn downwind so each arrow shows where smoke goes.
+                    Ink follows the basemap: dark on the light paper, pale on dark
+                    and satellite — the same arrows in one fixed colour vanish on
+                    one of the two. */}
+                {activeLayers.includes('wind') && windArrowData.features.length > 0 && (
+                    <Source id="wind-arrows" type="geojson" data={windArrowData}>
+                        <Layer
+                            id="wind-arrows-line"
+                            type="line"
+                            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                            paint={{
+                                'line-color': mapStyle === 'light' ? '#2b2924' : '#e6edf3',
+                                'line-width': ['interpolate', ['linear'], ['get', 'speedKmh'], 0, 0.8, 15, 1.4, 35, 2.2],
+                                'line-opacity': ['interpolate', ['linear'], ['get', 'speedKmh'], 0, 0.35, 10, 0.7, 25, 0.9],
+                            }}
+                        />
+                    </Source>
+                )}
+
                 {activeLayers.includes('firms') && firmsData?.features?.length > 0 && (
                     <Source id="firms-data" type="geojson" data={firmsData}>
                         <Layer
@@ -1837,6 +1879,16 @@ const MapContainer = ({
                     <div className="map-legend-item">
                         <span className="map-legend-line" style={{ background: firmsLive ? 'var(--red)' : '#d2cfc5' }} />
                         <span style={{ fontVariantNumeric: 'tabular-nums' }}>{firmsSourceLabel}</span>
+                    </div>
+                )}
+                {activeLayers.includes('wind') && (
+                    <div className="map-legend-item">
+                        <span className="map-legend-line" style={{ background: mapStyle === 'light' ? '#2b2924' : '#e6edf3' }} />
+                        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                            {windResource.data?.meta?.observedAt
+                                ? `Surface wind · arrows point downwind · ${ageLabel(windResource.data.meta.observedAt) || 'age unknown'}`
+                                : windResource.isLoading ? 'Loading wind…' : 'Wind: no data'}
+                        </span>
                     </div>
                 )}
                 {activeLayers.includes('conflicts') && (
