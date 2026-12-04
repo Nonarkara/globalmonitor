@@ -4,65 +4,9 @@
   "tool": "non-slop",
   "entries": [
     {
-      "key": "default-purple@src/components/AcledAnalytics.jsx",
-      "rule": "default-purple",
-      "file": "src/components/AcledAnalytics.jsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "default-purple@src/components/ArmsDefensePanel.jsx",
-      "rule": "default-purple",
-      "file": "src/components/ArmsDefensePanel.jsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "default-purple@src/components/MapContainer.jsx",
-      "rule": "default-purple",
-      "file": "src/components/MapContainer.jsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "default-purple@src/components/NuclearTrackerPanel.jsx",
-      "rule": "default-purple",
-      "file": "src/components/NuclearTrackerPanel.jsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "default-purple@src/components/SanctionsPanel.jsx",
-      "rule": "default-purple",
-      "file": "src/components/SanctionsPanel.jsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
       "key": "default-purple@src/data/regions.js",
       "rule": "default-purple",
       "file": "src/data/regions.js",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "default-purple@src/services/mapTrafficIcons.js",
-      "rule": "default-purple",
-      "file": "src/services/mapTrafficIcons.js",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "default-purple@src/styles/index.css",
-      "rule": "default-purple",
-      "file": "src/styles/index.css",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "emoji-icons@src/services/eoTiles.js",
-      "rule": "emoji-icons",
-      "file": "src/services/eoTiles.js",
       "severity": "P1",
       "scope": "file"
     },
@@ -78,13 +22,6 @@
       "rule": "eyebrow-caps",
       "file": "src/styles/rams-theme.css",
       "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "glass@src/styles/index.css",
-      "rule": "glass",
-      "file": "src/styles/index.css",
-      "severity": "P1",
       "scope": "file"
     },
     {
@@ -158,13 +95,6 @@
       "scope": "file"
     },
     {
-      "key": "index-key@src/components/LiveIntelligenceFeed.jsx",
-      "rule": "index-key",
-      "file": "src/components/LiveIntelligenceFeed.jsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
       "key": "index-key@src/components/LiveTVPanel.jsx",
       "rule": "index-key",
       "file": "src/components/LiveTVPanel.jsx",
@@ -228,87 +158,10 @@
       "scope": "file"
     },
     {
-      "key": "lang-th@src/components/LegalModal.jsx",
-      "rule": "lang-th",
-      "file": "src/components/LegalModal.jsx",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "lang-th@src/components/RegionalNewsPanel.jsx",
-      "rule": "lang-th",
-      "file": "src/components/RegionalNewsPanel.jsx",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "low-contrast@src/styles/index.css",
-      "rule": "low-contrast",
-      "file": "src/styles/index.css",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "purple-gradient@src/components/ArmsDefensePanel.jsx",
-      "rule": "purple-gradient",
-      "file": "src/components/ArmsDefensePanel.jsx",
-      "severity": "P0",
-      "scope": "file"
-    },
-    {
       "key": "purple-gradient@src/styles/tactical-optics.css",
       "rule": "purple-gradient",
       "file": "src/styles/tactical-optics.css",
       "severity": "P0",
-      "scope": "file"
-    },
-    {
-      "key": "radius-soup@src/styles/index.css",
-      "rule": "radius-soup",
-      "file": "src/styles/index.css",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "reduced-motion",
-      "rule": "reduced-motion",
-      "file": "src/styles/index.css",
-      "severity": "P1",
-      "scope": "project"
-    },
-    {
-      "key": "shadow-everything@src/styles/index.css",
-      "rule": "shadow-everything",
-      "file": "src/styles/index.css",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "shadow-everything@src/styles/rams-theme.css",
-      "rule": "shadow-everything",
-      "file": "src/styles/rams-theme.css",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "type-scale@src/styles/index.css",
-      "rule": "type-scale",
-      "file": "src/styles/index.css",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "unnamed-button@src/components/ActivityLogModal.jsx",
-      "rule": "unnamed-button",
-      "file": "src/components/ActivityLogModal.jsx",
-      "severity": "P1",
-      "scope": "file"
-    },
-    {
-      "key": "unnamed-button@src/components/TimeMachine.jsx",
-      "rule": "unnamed-button",
-      "file": "src/components/TimeMachine.jsx",
-      "severity": "P1",
       "scope": "file"
     },
     {
