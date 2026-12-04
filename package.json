@@ -23,7 +23,9 @@
     "deploy:pages:ais": "npm run refresh:ais && npm run deploy:pages",
     "lint": "eslint .",
     "preview": "vite preview",
-    "start": "node server/index.mjs"
+    "start": "node server/index.mjs",
+    "check:slop": "node .non-slop/bin/non-slop.mjs scan . --baseline non-slop-baseline.json --fail-on=P1",
+    "check": "npm run check:slop"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.0",
