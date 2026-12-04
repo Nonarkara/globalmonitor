@@ -13,10 +13,14 @@ const SkeletonLoader = ({ lines = 4, showKpi = false }) => (
                 <div /><div /><div />
             </div>
         )}
-        {Array.from({ length: lines }).map((_, i) => (
-            <div key={i} className="skeleton-line" style={{
-                width: `${85 - i * 8 + (i % 3) * 4}%`,
-                animationDelay: `${i * 0.1}s`
+        {Array.from({ length: lines }, (_, slot) => ({
+            id: `skeleton-line-${slot}`,
+            width: `${85 - slot * 8 + (slot % 3) * 4}%`,
+            delay: `${slot * 0.1}s`,
+        })).map((row) => (
+            <div key={row.id} className="skeleton-line" style={{
+                width: row.width,
+                animationDelay: row.delay
             }} />
         ))}
     </div>

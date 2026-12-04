@@ -160,8 +160,8 @@ const RefugeePanel = ({ viewMode = 'middleeast' }) => {
 
                     {/* Country breakdown */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                        {data.countries.slice(0, 5).map((c, i) => (
-                            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        {data.countries.slice(0, 5).map((c) => (
+                            <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                                 <span style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-3)', width: '50px', textAlign: 'right', flexShrink: 0 }}>{c.name}</span>
                                 <div style={{ flex: 1, height: '5px', background: 'var(--line)', borderRadius: '0', overflow: 'hidden' }}>
                                     <div style={{

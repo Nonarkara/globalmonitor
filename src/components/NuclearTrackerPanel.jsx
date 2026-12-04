@@ -151,8 +151,8 @@ const NuclearTrackerPanel = ({ onFlyTo }) => {
 
             {showTimeline && (
                 <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    {nuclearData.timeline.map((t, i) => (
-                        <div key={i} style={{ display: 'flex', gap: '6px', padding: '2px 0' }}>
+                    {nuclearData.timeline.map((t) => (
+                        <div key={`${t.date}-${t.event}`} style={{ display: 'flex', gap: '6px', padding: '2px 0' }}>
                             <span style={{
                                 fontSize: 'var(--type-micro)', color: 'var(--ink-3)',
                                 fontFamily: 'var(--font-mono)', width: '38px', flexShrink: 0

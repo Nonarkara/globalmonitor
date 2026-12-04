@@ -3,6 +3,10 @@ import { Radio, Volume2, VolumeX, Play, Square, RadioTower, Globe2 } from 'lucid
 import { CRISIS_RADIO_STATIONS, getStationForTheater } from '../services/crisisRadio.js';
 
 const SIGNAL_BAR_HEIGHTS = [34, 52, 68, 42, 76, 58, 30, 64, 48, 72, 40, 66, 54, 78, 36, 60];
+const SIGNAL_BARS = Array.from({ length: 32 }, (_, slot) => ({
+    id: `signal-bar-${slot}`,
+    height: SIGNAL_BAR_HEIGHTS[slot % SIGNAL_BAR_HEIGHTS.length],
+}));
 
 const REGION_FILTERS = [
     { id: 'all', label: 'ALL THEATERS' },
@@ -201,12 +205,12 @@ const CrisisRadioPanel = ({ viewMode = 'middleeast' }) => {
 
                 {/* Simulated Audio Signal Visualizer */}
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: '2px', height: '14px', marginTop: '6px' }}>
-                    {Array.from({ length: 32 }).map((_, i) => (
+                    {SIGNAL_BARS.map((bar) => (
                         <div
-                            key={i}
+                            key={bar.id}
                             style={{
                                 flex: 1,
-                                height: isPlaying ? `${SIGNAL_BAR_HEIGHTS[i % SIGNAL_BAR_HEIGHTS.length]}%` : '15%',
+                                height: isPlaying ? `${bar.height}%` : '15%',
                                 background: isPlaying ? '#8a5a00' : 'rgba(255,255,255,0.1)',
                                 borderRadius: '0',
                                 transition: 'height 0.1s ease'

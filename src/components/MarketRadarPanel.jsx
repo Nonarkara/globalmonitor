@@ -169,11 +169,11 @@ const MarketRadarPanel = ({ viewMode = 'middleeast' }) => {
                         <div key={group.label} className="radar-group">
                             <div className="radar-group-label">{group.label}</div>
                             <ul className="radar-list">
-                                {group.items.map((item, index) => {
+                                {group.items.map((item) => {
                                     const change = describeChange(item);
                                     const signed = change.state === 'positive' || change.state === 'negative';
                                     return (
-                                        <li key={index} className="radar-item">
+                                        <li key={item.symbol} className="radar-item">
                                             <div className="radar-token">
                                                 <strong>{item.symbol}</strong>
                                             </div>

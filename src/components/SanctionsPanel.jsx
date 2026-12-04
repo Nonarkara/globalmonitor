@@ -102,8 +102,8 @@ const SanctionsPanel = () => {
 
             {/* Sanctions list */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                {displayed.map((s, i) => (
-                    <div key={i} style={{
+                {displayed.map((s) => (
+                    <div key={`${s.date}-${s.imposedBy}-${s.target}`} style={{
                         display: 'flex', alignItems: 'center', gap: '6px',
                         padding: '3px 0',
                         borderBottom: '1px solid var(--line)'

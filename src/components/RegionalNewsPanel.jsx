@@ -123,8 +123,8 @@ const RegionalNewsPanel = ({ regionName, title }) => {
                 </div>
             </div>
             <div className="panel-content" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {news.map((item, i) => (
-                    <a key={i} href={item.link} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit', borderBottom: '1px solid var(--line)', paddingBottom: '8px' }}>
+                {news.map((item) => (
+                    <a key={`${item.link || ''}|${item.title || ''}|${item.pubDate || ''}`} href={item.link} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit', borderBottom: '1px solid var(--line)', paddingBottom: '8px' }}>
                         <div style={{ fontSize: 'var(--type-body)', color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', justifyContent: 'space-between' }}>
                             <span style={{ fontWeight: 'bold' }}>{item.source}</span>
                             <span>{safeDateString(item.pubDate)}</span>
