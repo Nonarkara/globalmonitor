@@ -129,7 +129,7 @@ const HormuzTracker = () => {
 
             <div style={{ overflow: 'hidden', flex: 1 }}>
                 {HORMUZ_STATUS.notes.slice(0, 3).map((note, i) => (
-                    <div key={i} style={{
+                    <div key={note} style={{
                         fontSize: 'var(--type-micro)',
                         color: 'var(--ink-2)',
                         lineHeight: 1.4,

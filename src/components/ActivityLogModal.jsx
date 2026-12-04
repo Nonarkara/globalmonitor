@@ -53,7 +53,7 @@ const ActivityLogModal = ({ isOpen, onClose }) => {
 
     return (
         <div style={{
-            position: 'fixed', inset: 0, zIndex: 10000,
+            position: 'fixed', inset: 0, zIndex: 1100,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             background: 'rgba(0,0,0,0.7)', backdropFilter: 'none'
         }} onClick={onClose}>

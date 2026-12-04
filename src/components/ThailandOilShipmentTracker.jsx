@@ -120,8 +120,8 @@ const ThailandOilShipmentTracker = () => {
                 Thai Primary Petroleum Terminals:
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                {OIL_METRICS.primaryPorts.map((port, idx) => (
-                    <div key={idx} style={{
+                {OIL_METRICS.primaryPorts.map((port) => (
+                    <div key={port.name} style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         fontSize: 'var(--type-micro)', padding: '3px 6px', background: 'rgba(255,255,255,0.02)',
                         borderRadius: '0', border: '1px solid var(--line)'

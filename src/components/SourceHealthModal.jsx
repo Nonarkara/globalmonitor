@@ -49,7 +49,7 @@ const SourceHealthModal = ({ isOpen, onClose }) => {
 
     return (
         <div className="modal-overlay" style={{
-            position: 'fixed', inset: 0, zIndex: 10000,
+            position: 'fixed', inset: 0, zIndex: 1100,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             background: 'rgba(0,0,0,0.72)', backdropFilter: 'none'
         }} onClick={onClose}>

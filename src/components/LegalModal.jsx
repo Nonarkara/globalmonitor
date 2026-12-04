@@ -115,13 +115,13 @@ function LegalSection() {
   return (
     <>
       <h3 style={{ ...sectionHeading, marginTop: 0 }}>{intellectualProperty.title}</h3>
-      {intellectualProperty.paragraphs.map((p, i) => (
-        <p key={i} style={bodyText}>{p}</p>
+      {intellectualProperty.paragraphs.map((p) => (
+        <p key={p} style={bodyText}>{p}</p>
       ))}
 
       <h3 style={sectionHeading}>{osintDisclaimer.title}</h3>
-      {osintDisclaimer.paragraphs.map((p, i) => (
-        <p key={i} style={bodyText}>{p}</p>
+      {osintDisclaimer.paragraphs.map((p) => (
+        <p key={p} style={bodyText}>{p}</p>
       ))}
 
       <p style={{ ...bodyText, fontSize: 'var(--type-micro)', color: 'var(--ink-3)', marginTop: '16px' }}>
@@ -138,8 +138,8 @@ function PrivacySection() {
     <>
       <h3 style={{ ...sectionHeading, marginTop: 0 }}>{p.title}</h3>
       <p style={{ ...bodyText, fontSize: 'var(--type-micro)', color: 'var(--ink-3)', marginBottom: '14px' }}>{p.subtitle}</p>
-      {p.paragraphs.map((text, i) => (
-        <p key={i} style={bodyText}>{text}</p>
+      {p.paragraphs.map((text) => (
+        <p key={text} style={bodyText}>{text}</p>
       ))}
 
       <div style={{ marginBottom: '12px' }}>
@@ -216,8 +216,8 @@ function TermsSection({ onOpenDataProvenance }) {
   return (
     <>
       <h3 style={{ ...sectionHeading, marginTop: 0 }}>{termsOfUse.title}</h3>
-      {termsOfUse.paragraphs.map((text, i) => (
-        <p key={i} style={bodyText}>{text}</p>
+      {termsOfUse.paragraphs.map((text) => (
+        <p key={text} style={bodyText}>{text}</p>
       ))}
 
       {termsOfUse.items.map(({ label, text }) => (
@@ -228,8 +228,8 @@ function TermsSection({ onOpenDataProvenance }) {
       ))}
 
       <h3 style={sectionHeading}>{thirdPartyData.title}</h3>
-      {thirdPartyData.paragraphs.map((text, i) => (
-        <p key={i} style={bodyText}>{text}</p>
+      {thirdPartyData.paragraphs.map((text) => (
+        <p key={text} style={bodyText}>{text}</p>
       ))}
 
       {onOpenDataProvenance && (
@@ -293,7 +293,7 @@ const LegalModal = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 10000,
+        zIndex: 1100,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

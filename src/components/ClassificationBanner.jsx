@@ -31,7 +31,7 @@ const ClassificationBanner = ({ level = 'UNCLASSIFIED' }) => {
         fontWeight: 700,
         letterSpacing: '0.18em',
         fontFamily: 'var(--font-sans)',
-        zIndex: 99999,
+        zIndex: 1200,
         textTransform: 'uppercase',
         userSelect: 'none',
         pointerEvents: 'none',

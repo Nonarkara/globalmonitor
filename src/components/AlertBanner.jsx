@@ -54,7 +54,7 @@ const AlertBanner = () => {
             top: 'var(--classification-band)',
             left: 0,
             right: 0,
-            zIndex: 9999,
+            zIndex: 1000,
             background: bgColor,
             backdropFilter: 'none',
             borderBottom: `1px solid ${borderColor}`,

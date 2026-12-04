@@ -105,10 +105,10 @@ const InternationalResponsePanel = () => {
 
             {/* UNSC votes list */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                {responseData.unscVotes.map((vote, i) => {
+                {responseData.unscVotes.map((vote) => {
                     const style = RESULT_STYLES[vote.result] || RESULT_STYLES.pending;
                     return (
-                        <div key={i} style={{
+                        <div key={`${vote.date}-${vote.resolution}`} style={{
                             display: 'flex', alignItems: 'center', gap: '6px',
                             padding: '3px 0',
                             borderBottom: '1px solid var(--line)'
@@ -164,8 +164,8 @@ const InternationalResponsePanel = () => {
 
             {showPositions && (
                 <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    {responseData.coalitionPositions.map((p, i) => (
-                        <div key={i} style={{
+                    {responseData.coalitionPositions.map((p) => (
+                        <div key={p.actor} style={{
                             display: 'flex', alignItems: 'center', gap: '6px',
                             padding: '3px 4px', borderRadius: '0',
                             background: 'var(--surface-hover)'
