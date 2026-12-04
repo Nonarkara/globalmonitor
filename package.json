@@ -20,7 +20,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "start": "node server/index.mjs"
-  },
+  ,
+  "check:slop": "node .non-slop/bin/non-slop.mjs scan . --baseline non-slop-baseline.json --fail-on=P1",
+  "check": "npm run check:slop"},
   "dependencies": {
     "@supabase/supabase-js": "^2.105.0",
     "axios": "^1.13.5",
