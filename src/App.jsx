@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef, Suspense } from 'react';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef, Suspense } from 'react';
 import Sidebar from './components/Sidebar';
 import WorldClock from './components/WorldClock';
 import LiveIntelligenceFeed from './components/LiveIntelligenceFeed';
@@ -6,7 +6,6 @@ import SettingsModal from './components/SettingsModal';
 import ErrorBoundary from './components/ErrorBoundary';
 import { getDefaultSourceIdsForRegion } from './services/liveNews';
 import { REGIONS, REGION_VIEW_STATES } from './data/regions';
-import { formatDayCount } from './data/warConstants';
 import { fetchCopernicusPreview } from './services/copernicus';
 import { fetchAlphaEarthForRegion } from './services/alphaearth';
 import { useLiveResource } from './hooks/useLiveResource';
@@ -21,20 +20,24 @@ import ActivityLogModal from './components/ActivityLogModal';
 import BraunManualModal from './components/BraunManualModal';
 import PapersModal from './components/PapersModal';
 import LegalModal from './components/LegalModal';
-import LegalFooterLinks from './components/LegalFooterLinks';
 import { LazyMapContainer, LazyPanel } from './components/LazyPanels';
 import { logActivity, LOG_TYPES } from './services/activityLog';
 import { useEscapeKey } from './hooks/useEscapeKey';
+import { DASHBOARD_VERSION } from './data/dashboardMeta';
 import './styles/print.css';
+import { openResearchTools } from './research/research-tools.js';
+import { selectedResearchContext } from './research/selection.js';
+import './research/research-tools.css';
 import './styles/tactical-optics.css';
 
-const DASHBOARD_VERSION = 'v8.5';
-// Aerosol and nightlights are on at first paint by request — they are the two
-// layers that read as "this is a satellite picture" rather than a plotted map.
-// Both were toned down in eoTiles.js so live traffic still reads through them;
-// aerosol at its old 0.55 buried the aircraft entirely, which is why it had been
-// pulled from this list rather than dimmed.
-const DEFAULT_MAP_LAYERS = ['conflicts', 'firms', 'kinetic', 'blackouts', 'cables', 'dams', 'range-rings', 'military', 'vessels', 'flights', 'eo-aerosol', 'eo-nightlights'];
+// The opening map is a cartographic instrument, not a satellite picture.
+// The two GIBS rasters (aerosol, city lights) are opaque composites that
+// bury the basemap and every plotted mark underneath them, so they are
+// offered in the LAYERS panel and off by default.
+// Air quality and surface wind ARE on by default: they are the live haze
+// reading for the theater, and a map that omits them is not answering the
+// question the dashboard is opened to answer.
+const DEFAULT_MAP_LAYERS = ['conflicts', 'firms', 'kinetic', 'blackouts', 'cables', 'dams', 'range-rings', 'military', 'vessels', 'flights', 'aqi', 'wind', 'typhoon'];
 // Derived from the region registry rather than hardcoded, so the opening camera
 // can never drift away from the opening theater again (it was pinned to the Gulf
 // while the default tab said Southeast Asia).
@@ -43,14 +46,150 @@ const DEFAULT_VIEW_TARGET = { ...REGION_VIEW_STATES.indopacific };
 function App() {
   // First paint should read as a composed war-room map. Dense live traffic stays opt-in.
   const [activeLayers, setActiveLayers] = useState(DEFAULT_MAP_LAYERS);
-  const [mapStyle, setMapStyle] = useState('dark');
+  const headerRef = useRef(null);
+
+  /**
+   * The chrome row fits itself.
+   *
+   * ONE line carries partners, name, the reference clock, the theater it
+   * keeps time for, the index of the world's time, the theater tabs and the
+   * controls. When there is not enough room, something gives way — and the
+   * order is fixed and MEASURED at run time.
+   *
+   * Not by a ladder of viewport widths: that is wrong the moment the title
+   * grows a word, the theater gains a tab, or a phone is 390px wide instead
+   * of 393. The first version of this row was built on such a ladder and it
+   * overflowed at EVERY width from 320 to 1920, with the last two buttons
+   * pushed off the side of the screen where nobody can reach them. The row
+   * now asks what it has and is told the truth.
+   *
+   * The order of sacrifice: the world-clock index goes first, from the tail,
+   * WHOLE clocks and never half of one — the far-flung clocks are the ones
+   * that say least about the theater being watched. Then the theater's name.
+   * Then the subtitle, then the product's own wordmark, then the partner
+   * marks, and PMUA last because it is the anchor. The reference clock is
+   * the instrument and it is never the thing that is sacrificed.
+   *
+   * A DROP HAS TO WIN. The theater label is styled `display:flex!important`
+   * in the compact shell, and a plain inline `display:none` LOSES to an
+   * important stylesheet declaration: the label stayed in the row, the row
+   * kept measuring it, the fit kept giving things up, and the last control
+   * sat off the side of the screen at every width from 721 to 840. The
+   * drop is therefore an IMPORTANT inline declaration, which outranks the
+   * stylesheet — and the row is measured again after each one.
+   */
+  useLayoutEffect(() => {
+    const row = headerRef.current;
+    if (!row) return undefined;
+
+    const drop = (el) => el.style.setProperty('display', 'none', 'important');
+    const undrop = (el) => el.style.removeProperty('display');
+
+    /* THE ROW IS ASKED, NOT GUESSED.
+     *
+     * The old check added up the cells and the gaps between them. But a gap
+     * belongs to every cell that is still IN the row: a cell whose content
+     * was given up sits there at zero width and still takes its gap, so the
+     * sum came out short and the fit believed it had made room. At 721 and
+     * 744 pixels that gap was the whole difference between a row that fits
+     * and a control one pixel off the side of the screen.
+     *
+     * And the row's own scrollWidth is not the answer either: it is rounded
+     * to whole pixels, so a row that is 1.2 pixels too wide reads as one
+     * pixel of overflow — which the gate forgives, while the button it
+     * pushes off the side of the screen is not forgiven. So the row is
+     * asked where its content actually ends.
+     *
+     * The row knows. Ask it. */
+    const overflows = () => {
+      const cs = getComputedStyle(row);
+      const limit = row.getBoundingClientRect().left
+        + (parseFloat(cs.borderLeftWidth) || 0)
+        + row.clientWidth;
+      for (const cell of row.children) {
+        if (getComputedStyle(cell).display === 'none') continue;
+        if (cell.getBoundingClientRect().right > limit + 0.5) return true;
+      }
+      return false;
+    };
+
+    /* THE ORDER OF SACRIFICE. The world clock's index goes first, from the
+     * tail, whole clocks and never half of one — the far-flung clocks are the
+     * ones that say least about the theater being watched. Then the
+     * theater's name. Then the subtitle, then the product's own wordmark —
+     * and with it the cell that held it, because a cell of nothing still
+     * takes a gap, and space nobody can read is not space. Then the partner
+     * marks, and PMUA last because it is the anchor. */
+    const fit = () => {
+      /* THE ROW IS PUT WHOLE AGAIN, EVERY TIME.
+       *
+       * The row's state must be a function of the WIDTH, not of the way the
+       * reader came to it. A fit that only ever gave things up kept a
+       * sacrifice because it had made it at 700 pixels — so the row at 1200
+       * showed a different row than the same 1200 reached from the left,
+       * with the theater's name gone in one and present in the other.
+       * A chrome row that lies about itself once a minute is a chrome row
+       * that lies. So the row starts whole, every time, and gives things
+       * up again in order. */
+      row.querySelectorAll('[data-chrome-drop]').forEach(undrop);
+      const clocks = [...row.querySelectorAll('[data-chrome-drop="clock"]')];
+
+      /* GIVE THINGS UP UNTIL THE ROW FITS.
+       *
+       * A drop that frees nothing is not a drop. The stylesheet already
+       * hides most of the world's clocks below 1200 pixels, and giving up
+       * what is already gone frees no space and tells the reader nothing. */
+      for (const el of [...clocks].reverse()) {
+        if (!overflows()) break;
+        if (getComputedStyle(el).display === 'none') continue;
+        drop(el);
+      }
+      for (const kind of ['theater', 'subtitle', 'wordmark', 'brand']) {
+        if (!overflows()) break;
+        for (const el of row.querySelectorAll(`[data-chrome-drop="${kind}"]`)) {
+          if (!overflows()) break;
+          if (getComputedStyle(el).display === 'none') continue;
+          drop(el);
+        }
+      }
+    };
+
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(row);
+    for (const child of row.children) observer.observe(child);
+    /* THE ROW WAITS FOR ITS WORDS.
+     *
+     * The first fit measured the row while the webfont was still on its
+     * way, and a fallback font is WIDER than the real one. The row gave
+     * up the wordmark, and the clocks, for a width the reader never saw
+     * — and gave them back a moment later, when the font landed and the
+     * row changed shape. A row that takes things away and puts them back
+     * is a row that blinks.
+     *
+     * `fonts.ready` resolves when the font files have arrived, which is
+     * not the same moment as the row having been laid out with them.
+     * `loadingdone` is that moment: the words are the words they will
+     * be, and the row is measured against them. */
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(fit).catch(() => {});
+      document.fonts.addEventListener?.('loadingdone', fit);
+    }
+    return () => observer.disconnect();
+  }, []);
+
+  const [mapStyle, setMapStyle] = useState('topographic');
   const [tacticalOptics, setTacticalOptics] = useState('standard');
   const [selectedEvent, setSelectedEvent] = useState(null);
   // Three-way region nav: 'middleeast' | 'indopacific' | 'thailand'
   // Asia dashboard: open on Southeast Asia, not the Gulf.
   const [viewMode, setViewMode] = useState('indopacific');
   // Selected country (Indo-Pacific) or province (Thailand) — drives CountryNewsPanel
-  const [selectedCountryCode, setSelectedCountryCode] = useState(null);
+  const [selectedCountryCode, writeSelectedCountryCode] = useState(null);
+  const setSelectedCountryCode = useCallback(code => {
+    writeSelectedCountryCode(code);
+    setSelectedEvent(null);
+  }, []);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isManualOpen, setIsManualOpen] = useState(false);
@@ -65,6 +204,16 @@ function App() {
   }, []);
   useEscapeKey(isLegalOpen, () => setIsLegalOpen(false));
   const [toolsOpen, setToolsOpen] = useState(false);
+  useEffect(() => {
+    if (!toolsOpen) return undefined;
+    const closeTools = event => {
+      if (event.key !== 'Escape') return;
+      setToolsOpen(false);
+      document.querySelector('[aria-label="Tools and advanced options"]')?.focus();
+    };
+    document.addEventListener('keydown', closeTools);
+    return () => document.removeEventListener('keydown', closeTools);
+  }, [toolsOpen]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobileDrawer, setMobileDrawer] = useState('none');
   const toolsRef = useRef(null);
@@ -206,6 +355,7 @@ function App() {
         id="main-content"
         role="main"
         data-layout="map-first"
+        data-shell="compact"
         data-optics={tacticalOptics}
         data-sidebar-open={sidebarOpen ? 'true' : 'false'}
         data-layers-open={sidebarOpen || mobileDrawer === 'layers' ? 'true' : 'false'}
@@ -218,7 +368,7 @@ function App() {
               key={mapRecoverKey}
               viewTarget={viewTarget}
               activeLayers={activeLayers}
-              onMarkerClick={setSelectedEvent}
+              onMarkerClick={event => { writeSelectedCountryCode(null); setSelectedEvent(event); }}
               copernicusPreview={copernicusResource.data}
               copernicusMode={copernicusMode}
               copernicusRuntimeSource={copernicusRuntimeSource}
@@ -246,37 +396,100 @@ function App() {
           </Suspense>
         </ErrorBoundary>
 
-        {/* Row 1: World Clock */}
-        <ErrorBoundary inline label="World Clock">
-          <WorldClock viewMode={viewMode} />
-        </ErrorBoundary>
-
-        {/* Row 2: Header bar — 3-section layout: logos | center title | controls */}
-        <div className="header-bar grid-panel">
+        {/* The chrome is ONE row: partners, name, reference clock, world
+            clocks, theater tabs, controls. The clock is an instrument inside
+            that row, not a band above it. */}
+        <div className="header-bar grid-panel" ref={headerRef}>
           {/* Left: Sponsor logos in white pill */}
+          {/* THE MARKS RESERVE THEIR SPACE.
+           *
+           * A logo with a height and no width is in the layout at ZERO
+           * width until its bytes arrive, and it takes its real width
+           * when they do. Four marks arriving one at a time made the row
+           * change width four times, and the row's fit — which is
+           * measured, not guessed — was asked the question at four
+           * different widths. The row gave up the theater's name on the
+           * strength of a row that had not finished arriving, and kept
+           * the give-up: the same width showed the name on one road and
+           * not on another.
+           *
+           * The intrinsic size is declared, so the space is reserved
+           * before the first paint and the row's width is the width it
+           * will stay. The rendered box is unchanged — the CSS height
+           * and max-width still decide it, and the declared ratio is the
+           * picture's own ratio, so nothing is stretched. */}
           <div className="header-brand-strip" aria-label="Project partners">
-            <img src={`${import.meta.env.BASE_URL}pmua-logo.webp`} alt="PMUA" className="header-brand-logo header-brand-logo-pmua" />
-            <img src={`${import.meta.env.BASE_URL}depa-logo.png`} alt="depa" className="header-brand-logo header-brand-logo-depa" />
-            <img src={`${import.meta.env.BASE_URL}axiom-logo.png`} alt="Axiom" className="header-brand-logo header-brand-logo-axiom" />
-            <img src={`${import.meta.env.BASE_URL}retl-logo.svg`} alt="ReTL" className="header-brand-logo header-brand-logo-retl" />
+            <img src={`${import.meta.env.BASE_URL}pmua-logo.webp`} alt="PMUA" width="2560" height="1233" className="header-brand-logo header-brand-logo-pmua" />
+            <img data-chrome-drop="brand" src={`${import.meta.env.BASE_URL}depa-logo.png`} alt="depa" width="1182" height="1182" className="header-brand-logo header-brand-logo-depa" />
+            <img data-chrome-drop="brand" src={`${import.meta.env.BASE_URL}axiom-logo.png`} alt="Axiom" width="1080" height="2392" className="header-brand-logo header-brand-logo-axiom" />
+            <img data-chrome-drop="brand" src={`${import.meta.env.BASE_URL}retl-logo.svg`} alt="ReTL" width="200" height="120" className="header-brand-logo header-brand-logo-retl" />
           </div>
 
-          {/* Center: Title + Escalation */}
-          <div className="header-status">
+          {/* Center: Title */}
+          <div className="header-status" data-chrome-drop="wordmark">
+            {/* The wordmark is the next thing to give way. Between 341 and
+                390 pixels a phone row cannot hold the mark, the name, the
+                reference clock and four 44px touch targets — the row was
+                14 to 48 pixels too wide there, with the last button off the
+                side of the screen. The name goes; the sponsor's anchor
+                mark, the instrument and the controls stay.
+                THE CELL GOES WITH THE NAME. It is the cell that holds it,
+                and a cell whose content has gone is a cell of nothing: it
+                sat in the row at zero width and still took its gap, and
+                that gap was the whole difference between a row that fits at
+                721 and 744 pixels and a control one pixel off the side of
+                the screen. Space nobody can read is not space. */}
             <div className="header-title-lockup">
               <span className="header-title">
-                AsiaWatch // Pan-Asian Sentinel
+                AsiaWatch
               </span>
-              <span className="header-subtitle">
-                Maritime Chokepoints, ADIZ & Strategic Hydropolitics · {DASHBOARD_VERSION}
+              <span className="header-subtitle" data-chrome-drop="subtitle">
+                Pan-Asian Sentinel · Chokepoints
               </span>
             </div>
-            <ErrorBoundary inline label="Escalation">
-              <EscalationGauge viewMode={viewMode} />
-            </ErrorBoundary>
           </div>
+
+          {/* The reference clock, the theater it keeps time for, and the index
+              of the world's time around it — instruments in the row. */}
+          <ErrorBoundary inline label="World Clock">
+            <WorldClock viewMode={viewMode} theaterLabel={REGIONS[viewMode]?.shortLabel || ''} />
+          </ErrorBoundary>
+
+          {/* The theater tabs. They carry the short label so the row holds its
+              line; the full label stays in the accessible name and the
+              tooltip, so nothing is lost. */}
+          <div
+            className="header-region-tabs"
+            role="tablist"
+            aria-label="Theater region selector"
+          >
+            {Object.values(REGIONS).map((r) => {
+              const isActive = viewMode === r.id;
+              return (
+                <button
+                  key={r.id}
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={`Switch dashboard to ${r.label}`}
+                  title={r.label}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => {
+                    setViewMode(r.id);
+                    setViewTarget({ ...r.viewState, transitionDuration: 1200 });
+                    setActiveSources(getDefaultSourceIdsForRegion(r.id));
+                    setSelectedCountryCode(null);
+                  }}
+                  className={`header-region-tab ${isActive ? 'is-active' : ''}`}
+                >
+                  {r.shortLabel || r.label}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Right: Controls */}
           <div className="header-controls">
+            <select className="compact-region-select" aria-label="Choose theater" value={viewMode} onChange={event => { const id = event.target.value; setViewMode(id); setViewTarget({ ...(REGIONS[id].viewState || REGIONS[id]), transitionDuration: 800 }); setActiveSources(getDefaultSourceIdsForRegion(id)); setSelectedCountryCode(null); }}>{Object.values(REGIONS).map(region => <option key={region.id} value={region.id}>{region.label}</option>)}</select>
             <button
               type="button"
               onClick={() => {
@@ -331,33 +544,6 @@ function App() {
             >
               <FileText size={11} aria-hidden="true" /> About
             </button>
-            <div
-              className="header-region-tabs"
-              role="tablist"
-              aria-label="Theater region selector"
-            >
-              {Object.values(REGIONS).map((r) => {
-                const isActive = viewMode === r.id;
-                return (
-                  <button
-                    key={r.id}
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Switch dashboard to ${r.label}`}
-                    tabIndex={isActive ? 0 : -1}
-                    onClick={() => {
-                      setViewMode(r.id);
-                      setViewTarget({ ...r.viewState, transitionDuration: 1200 });
-                      setActiveSources(getDefaultSourceIdsForRegion(r.id));
-                      setSelectedCountryCode(null);
-                    }}
-                    className={`header-region-tab ${isActive ? 'is-active' : ''}`}
-                  >
-                    {r.label}
-                  </button>
-                );
-              })}
-            </div>
 
             {/* Tools dropdown — collapses secondary operator actions to reduce header noise */}
             <div className="header-tools-dropdown" ref={toolsRef}>
@@ -375,6 +561,9 @@ function App() {
               </button>
               {toolsOpen && (
                 <div className="header-tools-menu" role="menu">
+                  <label className="compact-region-menu">Choose theater <select aria-label="Choose theater from tools" value={viewMode} onChange={event => { const id = event.target.value; setViewMode(id); setViewTarget({ ...(REGIONS[id].viewState || REGIONS[id]), transitionDuration: 800 }); setActiveSources(getDefaultSourceIdsForRegion(id)); setSelectedCountryCode(null); }}>{Object.values(REGIONS).map(region => <option key={region.id} value={region.id}>{region.label}</option>)}</select></label>
+                  <button role="menuitem" onClick={() => { setToolsOpen(false); setIsManualOpen(true); }}>System manual</button>
+                  <button role="menuitem" onClick={() => { setToolsOpen(false); openResearchTools({ system: 'asiawatch', context: selectedResearchContext(selectedEvent, selectedCountryCode, viewMode), returnFocus: toolsRef.current?.querySelector('button') }); }}>Investigate place / event</button>
                   <button role="menuitem" onClick={() => { setToolsOpen(false); setIsPapersOpen(true); }}>
                     <FileText size={12} aria-hidden="true" /> Papers
                   </button>
@@ -404,13 +593,7 @@ function App() {
         </div>
 
         {/* Row 3: Multi-Front Status Board */}
-        {viewMode === 'middleeast' && (
-          <div className="multi-front-row">
-            <ErrorBoundary inline label="Multi-Front Board">
-              <LazyPanel name="MultiFrontBoard" viewMode={viewMode} />
-            </ErrorBoundary>
-          </div>
-        )}
+
 
         {/* Row 3-5: Left sidebar — layer controls drawer */}
         <button
@@ -483,6 +666,14 @@ function App() {
         <div className="intel-zone">
           <div className="intel-drawer-host">
             <div className="right-sidebar">
+              <ErrorBoundary inline label="Escalation"><EscalationGauge viewMode={viewMode} /></ErrorBoundary>
+              {viewMode === 'middleeast' && (
+          <div className="compact-front-board">
+            <ErrorBoundary inline label="Multi-Front Board">
+              <LazyPanel name="MultiFrontBoard" viewMode={viewMode} />
+            </ErrorBoundary>
+          </div>
+        )}
               {selectedEvent && (
                 <LazyPanel
                   name="EventDetailsPanel"
@@ -885,7 +1076,7 @@ function App() {
         </nav>
 
         <ErrorBoundary inline label="Live Feed">
-          <LiveIntelligenceFeed key={`ticker:${viewMode}:${sourceSetKey}`} activeSourceIds={activeSources} viewMode={viewMode} />
+          <LiveIntelligenceFeed key={`ticker:${viewMode}:${sourceSetKey}`} activeSourceIds={activeSources} viewMode={viewMode} onOpenSection={openLegalModal} />
         </ErrorBoundary>
 
         {/* Time Machine — date slider for historical data */}
@@ -939,8 +1130,6 @@ function App() {
           />
         )}
       </div>
-
-      <LegalFooterLinks onOpenSection={openLegalModal} />
 
       {/* Classification Banner — always visible, top and bottom of viewport */}
       <ClassificationBanner level="FOUO" />

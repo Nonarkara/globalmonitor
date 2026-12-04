@@ -4,6 +4,13 @@
  * across Thailand's primary border frontiers.
  */
 
+export const THAILAND_BORDER_PROVENANCE = Object.freeze({
+    source: 'Editorial reference registry',
+    tier: 'reference',
+    observedAt: null,
+    qualification: 'Undated, unverified assessments — not current border conditions. Check official notices before travel.'
+});
+
 export const THAILAND_BORDER_ZONES = [
     {
         id: 'border-myanmar',
@@ -11,7 +18,7 @@ export const THAILAND_BORDER_ZONES = [
         shortName: 'Myanmar Frontier',
         region: 'Tak / Mae Sot & Shan-Kayin Corridor',
         coordinates: { longitude: 98.512, latitude: 16.691, zoom: 8.5, pitch: 30, bearing: -15 },
-        color: '#ef4444',
+        color: '#a72144',
         riskLevel: 'HIGH',
         riskScore: 82,
         primaryThreats: 'EAO clashes, SAC artillery shelling, displacement & cross-border trade disruptions',
@@ -49,7 +56,7 @@ export const THAILAND_BORDER_ZONES = [
         shortName: 'Deep South Frontier',
         region: 'Pattani, Yala, Narathiwat & Songkhla Corridor',
         coordinates: { longitude: 101.284, latitude: 6.229, zoom: 8.5, pitch: 28, bearing: 0 },
-        color: '#f97316',
+        color: '#f37420',
         riskLevel: 'ELEVATED',
         riskScore: 65,
         primaryThreats: 'Deep South insurgent activity, checkpoint security, maritime boundary & smuggling routes',
@@ -78,6 +85,9 @@ export const THAILAND_BORDER_GEOJSON = {
             color: z.color,
             riskLevel: z.riskLevel,
             riskScore: z.riskScore,
+            source: THAILAND_BORDER_PROVENANCE.source,
+            tier: THAILAND_BORDER_PROVENANCE.tier,
+            observedAt: THAILAND_BORDER_PROVENANCE.observedAt,
             summary: z.summary,
             checkpointsCount: z.checkpoints.length
         }

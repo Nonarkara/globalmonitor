@@ -80,10 +80,10 @@ const TimeMachine = ({ onDateChange }) => {
             alignItems: 'center',
             gap: '8px',
             padding: '6px 14px',
-            borderRadius: '12px',
+            borderRadius: '0',
             background: 'rgba(22, 28, 40, 0.85)',
             border: '1px solid var(--line-2)',
-            backdropFilter: 'blur(16px)',
+            backdropFilter: 'none',
             minWidth: '380px'
         }}>
             <Clock size={13} style={{ color: 'var(--ink-2)', flexShrink: 0 }} />
@@ -91,7 +91,7 @@ const TimeMachine = ({ onDateChange }) => {
             <button onClick={togglePlay} style={{
                 background: 'var(--line-2)',
                 border: '1px solid var(--line-2)',
-                borderRadius: '6px',
+                borderRadius: '0',
                 padding: '3px 6px',
                 cursor: 'pointer',
                 display: 'flex',
@@ -101,7 +101,7 @@ const TimeMachine = ({ onDateChange }) => {
                 {playing ? <Pause size={11} /> : <Play size={11} />}
             </button>
 
-            <button onClick={resetToNow} style={{
+            <button aria-label="Reset timeline to now" onClick={resetToNow} style={{
                 background: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
@@ -123,7 +123,7 @@ const TimeMachine = ({ onDateChange }) => {
                     flex: 1,
                     height: '3px',
                     cursor: 'pointer',
-                    accentColor: '#3b82f6'
+                    accentColor: '#006eb8'
                 }}
             />
 
@@ -135,16 +135,16 @@ const TimeMachine = ({ onDateChange }) => {
                 flexShrink: 0
             }}>
                 <span style={{
-                    fontSize: '0.6rem',
+                    fontSize: 'var(--type-micro)',
                     fontFamily: 'var(--font-mono)',
-                    color: isLive ? '#22c55e' : '#f59e0b',
+                    color: isLive ? '#1a7444' : '#f59e0b',
                     fontWeight: 600,
                     letterSpacing: '0.5px'
                 }}>
                     {isLive ? 'LIVE' : `DAY ${currentDay}`}
                 </span>
                 <span style={{
-                    fontSize: '0.55rem',
+                    fontSize: 'var(--type-micro)',
                     color: 'var(--ink-2)',
                     fontFamily: 'var(--font-mono)'
                 }}>

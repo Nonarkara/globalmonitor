@@ -32,7 +32,7 @@ const formatStamp = (value) => {
     return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-const CAPTION_STYLE = { fontSize: '0.45rem', color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' };
+const CAPTION_STYLE = { fontSize: 'var(--type-micro)', color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' };
 
 const SentimentChart = ({ viewMode = 'middleeast' }) => {
     const fetcher = useCallback(() => fetchBackendJson('/api/sentiment', { theater: viewMode }), [viewMode]);
@@ -97,7 +97,7 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
                 borderLeft: '2px solid var(--accent-cyan)', paddingLeft: '8px'
             }}>
                 <Activity size={12} style={{ color: 'var(--accent-cyan)' }} />
-                <span style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--ink)' }}>Media Sentiment</span>
+                <span style={{ fontSize: 'var(--type-micro)', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--ink)' }}>Media Sentiment</span>
             </div>
             <DataStatus isLoading={isLoading} error={error} retryCount={retryCount} data={data} refresh={refresh}
                 isRefreshing={isRefreshing} isStale={isStale}
@@ -109,7 +109,7 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
     const { tones, zeroY, linePath, posArea, negArea, avg, trend, toX, toY, W, H, PAD } = computed;
     const latest = tones[tones.length - 1];
     const label = trend < -3 ? 'VERY NEGATIVE' : trend < -1 ? 'NEGATIVE' : trend < 1 ? 'NEUTRAL' : 'IMPROVING';
-    const labelColor = trend < -3 ? '#ef4444' : trend < -1 ? '#f59e0b' : trend < 1 ? 'var(--ink-2)' : '#22c55e';
+    const labelColor = trend < -3 ? '#a72144' : trend < -1 ? '#f59e0b' : trend < 1 ? 'var(--ink-2)' : '#1a7444';
     const windowCaption = `${formatDay(timeline[0].date)} – ${formatDay(timeline[timeline.length - 1].date)} · ${timeline.length} points`;
 
     return (
@@ -118,18 +118,18 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 paddingBottom: '5px', marginBottom: '5px',
                 borderBottom: '1px solid var(--line)',
-                borderLeft: '2px solid #3b82f6', paddingLeft: '8px'
+                borderLeft: '2px solid #006eb8', paddingLeft: '8px'
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Activity size={12} style={{ color: '#3b82f6' }} />
-                    <span style={{ fontSize: '0.62rem', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--ink)' }}>
+                    <Activity size={12} style={{ color: '#006eb8' }} />
+                    <span style={{ fontSize: 'var(--type-micro)', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--ink)' }}>
                         Media Sentiment
                     </span>
                 </div>
                 <span style={{
-                    fontSize: '0.48rem', fontWeight: 700, letterSpacing: '0.8px',
+                    fontSize: 'var(--type-micro)', fontWeight: 700, letterSpacing: '0.8px',
                     color: labelColor,
-                    padding: '2px 6px', borderRadius: '3px',
+                    padding: '2px 6px', borderRadius: '0',
                     background: `${labelColor}18`, border: `1px solid ${labelColor}30`
                 }}>
                     {label}
@@ -150,12 +150,12 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
                 <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', maxHeight: '70px' }}>
                     <defs>
                         <linearGradient id="posGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#22c55e" stopOpacity="0.25" />
-                            <stop offset="100%" stopColor="#22c55e" stopOpacity="0" />
+                            <stop offset="0%" stopColor="#1a7444" stopOpacity="0.25" />
+                            <stop offset="100%" stopColor="#1a7444" stopOpacity="0" />
                         </linearGradient>
                         <linearGradient id="negGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#ef4444" stopOpacity="0" />
-                            <stop offset="100%" stopColor="#ef4444" stopOpacity="0.25" />
+                            <stop offset="0%" stopColor="#a72144" stopOpacity="0" />
+                            <stop offset="100%" stopColor="#a72144" stopOpacity="0.25" />
                         </linearGradient>
                     </defs>
 
@@ -167,10 +167,10 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
                     <path d={negArea} fill="url(#negGrad)" />
 
                     {/* Tone line */}
-                    <path d={linePath} fill="none" stroke="#3b82f6" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d={linePath} fill="none" stroke="#006eb8" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
 
                     {/* Latest dot */}
-                    <circle cx={toX(timeline.length - 1)} cy={toY(latest)} r="2.5" fill={latest < 0 ? '#ef4444' : '#22c55e'} stroke="var(--ink-3)" strokeWidth="0.5">
+                    <circle cx={toX(timeline.length - 1)} cy={toY(latest)} r="2.5" fill={latest < 0 ? '#a72144' : '#1a7444'} stroke="var(--ink-3)" strokeWidth="0.5">
                         {!isSample && <animate attributeName="opacity" values="1;0.5;1" dur="2s" repeatCount="indefinite" />}
                     </circle>
 

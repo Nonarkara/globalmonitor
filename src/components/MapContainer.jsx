@@ -1,7 +1,10 @@
-import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import Map, { Marker, Source, Layer, Popup } from 'react-map-gl/maplibre';
 import { AlertTriangle } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
+// Must be imported before a Map is constructed: it points MapLibre at the
+// bundled worker chunk. Without it no GeoJSON source ever loads.
+import '../services/maplibreWorker.js';
 import { fetchNaturalDisasters } from '../services/nasaEonet';
 import { fetchSar } from '../services/sar';
 import { fetchConflictsAndCrises } from '../services/reliefWeb';
@@ -9,6 +12,9 @@ import { fetchLiveWeather } from '../services/weather';
 import { fetchMacroEconomy } from '../services/worldBank';
 import { fetchAirQuality } from '../services/airQuality';
 import { fetchFirmsData } from '../services/firms';
+import { fetchWind, fetchTransportWind } from '../services/wind';
+import { fetchTyphoon } from '../services/typhoon';
+import { windBarbs } from '../utils/windBarbs';
 import { fetchInfrastructure } from '../services/infrastructure';
 import { fetchAirportLocations } from '../services/airports.js';
 import { fetchFlights } from '../services/flights.js';
@@ -27,17 +33,73 @@ import { getKineticTrajectoriesGeoJson, generateKineticPulsesGeoJson } from '../
 import { fetchMilitaryFlights, FALLBACK_MILITARY_FLIGHTS } from '../services/militaryFlights.js';
 import { setFlightStats } from '../services/flightCountBus.js';
 import { setVesselStats } from '../services/vesselCountBus.js';
-import { formatTrafficLegend } from '../utils/formatTrafficCount.js';
 import { isValidLngLat, sanitizePointCollection, spreadSamplePointCollection } from '../utils/geojsonValidate.js';
 import { buildPopupClassName } from '../utils/mapPopup.js';
+import { MARK, LEGEND_KEY, STRATEGIC_KEY, VESSEL_CLASSES, groundInk, wash } from '../data/mapPalette.js';
+import { ESRI_SATELLITE_STYLE, OSM_RASTER_STYLE, ESRI_STREET_STYLE, ESRI_DARK_STYLE, MAP_STYLES, MAP_STYLE_FALLBACKS, MAP_STYLE_ULTIMATE } from '../data/basemaps';
 
 /** Static traffic snapshot — one fetch per session, frozen until tab close. */
+// Hand-typed demo events must show how old they are, not read as current.
+/**
+ * A row's key: every colour the map paints for that source, in order.
+ *
+ * One bar cannot speak for six vessel classes, and a bar that speaks for one
+ * of them is a key that lies about the other five. The strip is the same
+ * twenty pixels the bar occupied, segmented once per colour the map draws.
+ */
+const LegendKey = ({ marks }) => (
+    <span
+        className={`map-legend-key${marks.length > 2 ? ' map-legend-key--dense' : ''}`}
+        aria-hidden="true"
+    >
+        {marks.map((m) => (
+            <span key={m.mark} className="map-legend-chip" style={{ background: MARK[m.mark] }} />
+        ))}
+    </span>
+);
+
+/** The names of the marks a strip stands for, said in words under the reading.
+ *
+ * A LIST OF NAMES takes commas, not the middot. The middot is for a compound
+ * of attributes — "ADS-B · 58m old · global sample" — which is short and
+ * never breaks. A list of seven vessel classes does break, and with a middot
+ * the break left the separator hanging at the end of the line: "cargo ·
+ * tanker · passenger · fishing · tug ·" / "pleasure · other".
+ * A comma breaks the way a list is supposed to break. */
+const LegendClasses = ({ marks }) => (
+    <span className="map-legend-classes">{marks.map((m) => m.label).join(', ')}</span>
+);
+
+/** A SEPARATOR THAT CANNOT HANG.
+ *
+ * The middot is for a compound of attributes — "ADS-B · 58m old · global
+ * sample" — which is short and never breaks. It DID break, and it broke AT
+ * the middot, and the break left the separator hanging at the end of the
+ * line: "global sample ·" over "CC-BY 4.0". A middot at the end of a line
+ * is a bullet that lost its list.
+ *
+ * So the compound is BOUND: a non-breaking space on each side of the middot
+ * keeps the separator and the words it joins on one line, and the line
+ * breaks somewhere else — or not at all. The comma in a list of names is
+ * left alone: a list is supposed to break after its comma, and that is the
+ * one break a reader expects to see. */
+const bindSeparators = (text) => String(text ?? '').replace(/[ \t]*·[ \t]*/g, ' · ');
+
+const acledDemoRange = (features) => {
+    const dates = (features || []).map((f) => f?.properties?.date).filter(Boolean).sort();
+    if (!dates.length) return 'undated';
+    return dates[0] === dates[dates.length - 1] ? dates[0] : `${dates[0]} → ${dates[dates.length - 1]}`;
+};
+
 const TRAFFIC_THEATER = 'global';
 /** Cap rendered symbols — global pool, painted once (no viewport re-setData on pan). */
 const TRAFFIC_SESSION_MAX_FLIGHTS = 1200;
 const TRAFFIC_SESSION_MAX_VESSELS = 1200;
 /** Defer heavy traffic GeoJSON until basemap + icons are stable (ms after map load). */
 const TRAFFIC_DEFER_MS = 3000;
+/** How long to wait for MapLibre's `load` before admitting the map is stuck.
+    Generous: a slow link must not be reported as a broken map. */
+const MAP_LOAD_STALL_MS = 30000;
 const TRAFFIC_HOVER_THROTTLE_MS = 80;
 
 const EMPTY_TRAFFIC_FC = Object.freeze({ type: 'FeatureCollection', features: [] });
@@ -59,6 +121,53 @@ const formatVesselSourceLabel = (meta) => {
     }
     if (meta?.aisSource === 'static-snapshot') return 'AIS snapshot';
     return meta?.source?.replace('aisstream.io', 'AIS')?.replace('vesselfinder-fleet', 'fleet') || 'AIS';
+};
+
+/** Machine identifiers, said in words. A legend row should read like a
+    source note, not like a log line. */
+const FIRMS_SOURCE_LABELS = {
+    'nasa-firms-public-24h': 'NASA FIRMS public file · 24h',
+    'nasa-firms-live': 'NASA FIRMS live',
+    'no_firms_key': 'no FIRMS key — nothing shown',
+};
+
+/** How many named cables the registry holds. Counted from the data, not typed
+    in, so the plate cannot claim a number the map does not draw. */
+const CABLE_COUNT = SUBMARINE_CABLES_GEOJSON?.features?.length || 0;
+
+/** Month-scale window for the hand-typed demo events. "Mar 2026" says the
+    events are months old without spending a line on six exact days. The
+    full range stays available in the row's tooltip and the ACLED panel. */
+const acledDemoWindow = (features) => {
+    const dates = (features || []).map((f) => f?.properties?.date).filter(Boolean).sort();
+    if (!dates.length) return 'date unknown';
+    const first = dates[0];
+    const last = dates[dates.length - 1];
+    const month = (iso) => {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return null;
+        return d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
+    };
+    const ma = month(first);
+    const mb = month(last);
+    if (!ma || !mb) return first;
+    if (ma === mb) return `${ma} ${String(last).slice(0, 4)}`;
+    if (String(first).slice(0, 4) === String(last).slice(0, 4)) {
+        return `${ma}–${mb} ${String(last).slice(0, 4)}`;
+    }
+    return `${ma} ${String(first).slice(0, 4)} – ${mb} ${String(last).slice(0, 4)}`;
+};
+
+/** Exact UTC, compact. "19 Oct 17:15Z" — no invented precision, no ISO blob. */
+const compactUtc = (iso) => {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    const day = d.getUTCDate();
+    const mon = d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
+    const hh = String(d.getUTCHours()).padStart(2, '0');
+    const mm = String(d.getUTCMinutes()).padStart(2, '0');
+    return `${day} ${mon} ${hh}:${mm}Z`;
 };
 
 const HOVER_LAYERS = [
@@ -86,6 +195,9 @@ const sameHoverTarget = (current, next) => {
 };
 const MAP_MIN_ZOOM = 3; // §11.9 — regional dashboard floor, prevents world-copy repetition
 const MAP_MAX_ZOOM = 18;
+/* How much room a named tag must keep from a viewport edge before it is
+   pushed back inside. */
+const EDGE_TAG_MARGIN_PX = 8;
 
 const buildTargetViewState = (viewTarget, fallbackTransitionDuration = 1500) => ({
     ...viewTarget,
@@ -102,8 +214,8 @@ const STRATEGIC_ZONES = {
                 coordinates: [[[44, 22], [60, 22], [60, 32], [44, 32], [44, 22]]]
             },
             properties: {
-                fill: '#ef4444',
-                line: '#fca5a5'
+                fill: MARK.zoneGulf,
+                line: MARK.zoneGulf
             }
         },
         {
@@ -113,8 +225,8 @@ const STRATEGIC_ZONES = {
                 coordinates: [[[94, -6], [109, -6], [109, 18], [94, 18], [94, -6]]]
             },
             properties: {
-                fill: '#10b981',
-                line: '#6ee7b7'
+                fill: MARK.zoneSouthEast,
+                line: MARK.zoneSouthEast
             }
         },
         {
@@ -124,8 +236,8 @@ const STRATEGIC_ZONES = {
                 coordinates: [[[32, 11], [45, 11], [45, 22], [32, 22], [32, 11]]]
             },
             properties: {
-                fill: '#f59e0b',
-                line: '#fcd34d'
+                fill: MARK.zoneRedSea,
+                line: MARK.zoneRedSea
             }
         }
     ]
@@ -141,9 +253,8 @@ const OPERATIONAL_CORRIDORS = {
                 coordinates: [[51.47, 25.28], [55.36, 25.25], [72.88, 19.07], [100.5, 13.75]]
             },
             properties: {
-                color: '#ef4444',
+                color: MARK.routeEnergy,
                 width: 2.8,
-                glow: 12,
                 label: 'Energy Trade Route (Gulf → India → Bangkok)'
             }
         },
@@ -154,9 +265,8 @@ const OPERATIONAL_CORRIDORS = {
                 coordinates: [[40.0, 16.5], [56.0, 18.2], [72.0, 14.6], [90.0, 8.3], [103.82, 1.35]]
             },
             properties: {
-                color: '#f59e0b',
+                color: MARK.routeLane,
                 width: 2.4,
-                glow: 10,
                 label: 'Maritime Shipping Lane (Red Sea → Singapore)'
             }
         },
@@ -167,9 +277,8 @@ const OPERATIONAL_CORRIDORS = {
                 coordinates: [[121.47, 31.23], [121.56, 25.03], [120.98, 14.6], [103.82, 1.35]]
             },
             properties: {
-                color: '#38bdf8',
+                color: MARK.routeEast,
                 width: 2.2,
-                glow: 9,
                 label: 'East Asia Trade Corridor (Shanghai → Singapore)'
             }
         }
@@ -179,11 +288,11 @@ const OPERATIONAL_CORRIDORS = {
 const ANCHOR_POINTS = {
     type: 'FeatureCollection',
     features: [
-        { type: 'Feature', geometry: { type: 'Point', coordinates: [51.47, 25.28] }, properties: { color: '#ef4444', radius: 10 } },
-        { type: 'Feature', geometry: { type: 'Point', coordinates: [55.36, 25.25] }, properties: { color: '#ef4444', radius: 12 } },
-        { type: 'Feature', geometry: { type: 'Point', coordinates: [53.68, 32.42] }, properties: { color: '#ef4444', radius: 11 } },
-        { type: 'Feature', geometry: { type: 'Point', coordinates: [100.5, 13.75] }, properties: { color: '#10b981', radius: 12 } },
-        { type: 'Feature', geometry: { type: 'Point', coordinates: [103.82, 1.35] }, properties: { color: '#38bdf8', radius: 11 } }
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [51.47, 25.28] }, properties: { color: '#a72144', radius: 10 } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [55.36, 25.25] }, properties: { color: '#a72144', radius: 12 } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [53.68, 32.42] }, properties: { color: '#a72144', radius: 11 } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [100.5, 13.75] }, properties: { color: '#1a7444', radius: 12 } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [103.82, 1.35] }, properties: { color: '#006eb8', radius: 11 } }
     ]
 };
 
@@ -197,7 +306,7 @@ const URBAN_MEGAREGIONS = {
                 coordinates: [[[99.7, 13.15], [101.45, 13.15], [101.45, 14.55], [99.7, 14.55], [99.7, 13.15]]]
             },
             properties: {
-                color: '#10b981',
+                color: '#1a7444',
                 height: 120000,
                 base: 0
             }
@@ -209,7 +318,7 @@ const URBAN_MEGAREGIONS = {
                 coordinates: [[[103.45, 1.05], [104.15, 1.05], [104.15, 1.62], [103.45, 1.62], [103.45, 1.05]]]
             },
             properties: {
-                color: '#38bdf8',
+                color: '#006eb8',
                 height: 140000,
                 base: 0
             }
@@ -221,7 +330,7 @@ const URBAN_MEGAREGIONS = {
                 coordinates: [[[54.45, 24.35], [55.85, 24.35], [55.85, 25.65], [54.45, 25.65], [54.45, 24.35]]]
             },
             properties: {
-                color: '#ef4444',
+                color: '#a72144',
                 height: 135000,
                 base: 0
             }
@@ -245,7 +354,7 @@ const URBAN_MEGAREGIONS = {
                 coordinates: [[[106.2, -6.7], [107.25, -6.7], [107.25, -5.8], [106.2, -5.8], [106.2, -6.7]]]
             },
             properties: {
-                color: '#8b5cf6',
+                color: '#4f4086',
                 height: 110000,
                 base: 0
             }
@@ -263,7 +372,7 @@ const CITY_NETWORK = {
                 coordinates: [[54.9, 24.8], [72.88, 19.07], [100.5, 13.75], [103.82, 1.35]]
             },
             properties: {
-                color: '#38bdf8'
+                color: '#006eb8'
             }
         },
         {
@@ -273,7 +382,7 @@ const CITY_NETWORK = {
                 coordinates: [[100.5, 13.75], [106.82, -6.18], [103.82, 1.35], [121.56, 25.03]]
             },
             properties: {
-                color: '#10b981'
+                color: '#1a7444'
             }
         },
         {
@@ -295,17 +404,17 @@ const CITY_BEACONS = {
         {
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [100.5, 13.75] },
-            properties: { name: 'Bangkok', tier: 'policy engine', color: '#10b981', radius: 8 }
+            properties: { name: 'Bangkok', tier: 'policy engine', color: '#1a7444', radius: 8 }
         },
         {
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [103.82, 1.35] },
-            properties: { name: 'Singapore', tier: 'logistics core', color: '#38bdf8', radius: 8 }
+            properties: { name: 'Singapore', tier: 'logistics core', color: '#006eb8', radius: 8 }
         },
         {
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [55.27, 25.2] },
-            properties: { name: 'Dubai', tier: 'airspace hinge', color: '#ef4444', radius: 8 }
+            properties: { name: 'Dubai', tier: 'airspace hinge', color: '#a72144', radius: 8 }
         },
         {
             type: 'Feature',
@@ -315,7 +424,7 @@ const CITY_BEACONS = {
         {
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [106.82, -6.18] },
-            properties: { name: 'Jakarta', tier: 'metro scale', color: '#8b5cf6', radius: 7 }
+            properties: { name: 'Jakarta', tier: 'metro scale', color: '#4f4086', radius: 7 }
         }
     ]
 };
@@ -359,8 +468,12 @@ const toFootprintFeature = (preview) => {
     };
 };
 
-const renderSpatialAura = (data, id, color, baseRadius) => {
+// `featureColor` makes the aura take each feature's own colour instead of one
+// flat tone. AQI needs it: the EPA band colour IS the reading, so a single
+// green aura over an Unhealthy city would be a lie.
+const renderSpatialAura = (data, id, color, baseRadius, { featureColor = false } = {}) => {
     if (!data?.features?.length) return null;
+    const fill = featureColor ? ['coalesce', ['get', 'color'], color] : color;
 
     return (
         <Source id={`${id}-aura-source`} type="geojson" data={data}>
@@ -368,13 +481,16 @@ const renderSpatialAura = (data, id, color, baseRadius) => {
                 id={`${id}-aura-layer`}
                 type="circle"
                 paint={{
-                    'circle-color': color,
+                    'circle-color': fill,
                     'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, baseRadius, 8, baseRadius * 2.4],
-                    'circle-opacity': 0.08,
-                    'circle-blur': 0.75,
-                    'circle-stroke-color': color,
-                    'circle-stroke-width': 1,
-                    'circle-stroke-opacity': 0.14
+                    /* A zone, not a glow and not a reticle. The old version was
+                       a blurred 8% disc — a HUD halo of importance around every
+                       point. A flat translucent fill with a clean edge reads
+                       as the area a crisis touches, and lets the point inside
+                       carry the weight. */
+                    'circle-opacity': 0.09,
+                    'circle-blur': 0,
+                    'circle-stroke-width': 0
                 }}
             />
         </Source>
@@ -384,103 +500,13 @@ const renderSpatialAura = (data, id, color, baseRadius) => {
 // Inline MapLibre style spec for ESRI World Imagery — no API key required.
 // Used as the satellite basemap because the MapTiler "hybrid" placeholder key that
 // previously lived here was the literal docs example and rendered blank in production.
-const ESRI_SATELLITE_STYLE = {
-    version: 8,
-    sources: {
-        'esri-world-imagery': {
-            type: 'raster',
-            tiles: [
-                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-            ],
-            tileSize: 256,
-            maxzoom: 19,
-            attribution: 'Esri, Maxar, Earthstar Geographics, USDA, USGS, AeroGRID, IGN'
-        },
-        'esri-reference': {
-            type: 'raster',
-            tiles: [
-                'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
-            ],
-            tileSize: 256,
-            maxzoom: 19
-        }
-    },
-    layers: [
-        { id: 'esri-world-imagery-layer', type: 'raster', source: 'esri-world-imagery' },
-        { id: 'esri-reference-layer', type: 'raster', source: 'esri-reference', paint: { 'raster-opacity': 0.85 } }
-    ],
-    glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf'
-};
 
-/** Inline OSM raster — always paints opaque pixels; survives Opera / lazy-mount resize. */
-const OSM_RASTER_STYLE = {
-    version: 8,
-    sources: {
-        osm: {
-            type: 'raster',
-            // Entries in `tiles` are MIRRORS of one imagery set — MapLibre round-robins
-            // tiles across them. Mixing OSM/Esri in here painted a patchwork of three
-            // different maps. Voyager a/b/c only.
-            tiles: [
-                'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-            ],
-            tileSize: 256,
-            maxzoom: 19,
-            attribution: '© CARTO © OpenStreetMap',
-        },
-    },
-    layers: [
-        { id: 'background', type: 'background', paint: { 'background-color': '#1a1a2e' } },
-        { id: 'osm-raster', type: 'raster', source: 'osm', paint: { 'raster-opacity': 1 } },
-    ],
-};
-
-/** Key-free last resort — inline OSM raster, never a remote style.json URL. */
-const MAP_STYLE_ULTIMATE = OSM_RASTER_STYLE;
-
-/** ESRI World Street — inline raster, same pattern as satellite; reliable on Cloudflare Pages. */
-const ESRI_STREET_STYLE = {
-    version: 8,
-    sources: {
-        'esri-street': {
-            type: 'raster',
-            tiles: [
-                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-            ],
-            tileSize: 256,
-            maxzoom: 19,
-            attribution: 'Esri, HERE, Garmin, OpenStreetMap',
-        },
-    },
-    layers: [
-        { id: 'background', type: 'background', paint: { 'background-color': '#1a1a2e' } },
-        { id: 'esri-street-layer', type: 'raster', source: 'esri-street', paint: { 'raster-opacity': 1 } },
-    ],
-};
-
-// Each entry can be a URL string or an inline style object — MapLibre accepts both.
-// Fallback chain (per style): if the primary URL fails (CORS / 5xx / DNS), the
-// onStyleError handler in <Map> will swap to the fallback so the map never goes blank.
-// Default dark = Esri street raster, which is reliable on Cloudflare Pages.
-const MAP_STYLES = {
-    dark: ESRI_STREET_STYLE,
-    satellite: ESRI_SATELLITE_STYLE,
-    voyager: ESRI_STREET_STYLE,
-};
-
-const MAP_STYLE_FALLBACKS = {
-    dark: ESRI_STREET_STYLE,
-    voyager: ESRI_STREET_STYLE,
-    satellite: OSM_RASTER_STYLE,
-};
 
 /** Basemap source ids — tile failures here trigger style fallback (not overlay layers). */
 const BASEMAP_SOURCE_PATTERN = /^(carto|esri|openmaptiles|composite|basemap|demotiles|protomaps|osm)/i;
 
 const resolveMapStyle = (mapStyleKey, fallbackLevel = 0) => {
-    const primary = MAP_STYLES[mapStyleKey] || MAP_STYLES.dark;
+    const primary = MAP_STYLES[mapStyleKey] || MAP_STYLES.topographic;
     if (fallbackLevel <= 0) return primary;
     if (fallbackLevel === 1) return MAP_STYLE_FALLBACKS[mapStyleKey] || OSM_RASTER_STYLE;
     if (fallbackLevel === 2) return MAP_STYLE_ULTIMATE;
@@ -504,7 +530,7 @@ const MapContainer = ({
     showStrategicContext,
     viewMode = 'middleeast',
     onRegionDotClick,
-    mapStyle = 'dark',
+    mapStyle = 'topographic',
 }) => {
     const region = getRegion(viewMode);
     const regionDots = region.dots;
@@ -516,9 +542,19 @@ const MapContainer = ({
     // user sees what is missing instead of a silently-empty map.
     const [failedSources, setFailedSources] = useState(() => new Set());
     const failedSourcesRef = useRef(new Set());
+    // MapLibre rejects a malformed layer spec by firing an 'error' event and
+    // then carrying on — the layer is simply absent. Nothing tells the user,
+    // so the legend can promise a reading the map never drew. Track it.
+    const [rejectedLayers, setRejectedLayers] = useState(() => new Set());
+    const rejectedLayersRef = useRef(new Set());
 
     const [mapReady, setMapReady] = useState(false);
     const [trafficDeferredReady, setTrafficDeferredReady] = useState(false);
+    // MapLibre's `load` event fires only when every source has resolved. If
+    // the worker cannot start, the basemap still paints but no data layer
+    // ever loads and `load` never arrives. Silence would read as "no events";
+    // this flag says the truth instead.
+    const [mapLoadStalled, setMapLoadStalled] = useState(false);
     const [styleFallbackState, setStyleFallbackState] = useState(() => ({ mapStyleKey: mapStyle, level: 0 }));
     const [rainviewerTiles, setRainviewerTiles] = useState(null);
     const [hoverInfo, setHoverInfo] = useState(null);
@@ -532,6 +568,28 @@ const MapContainer = ({
     const styleFallbackLevel = styleFallbackState.mapStyleKey === mapStyle ? styleFallbackState.level : 0;
     const activeMapStyle = resolveMapStyle(mapStyle, styleFallbackLevel);
     const activeMapStyleKey = styleCacheKey(mapStyle, styleFallbackLevel, activeMapStyle);
+    // Ink for line work drawn ON the basemap. It has to follow the basemap that
+    // is actually painted, not the name of the button: `dark` resolves to the
+    // Esri STREET style, so the old `mapStyle === 'light'` test never matched and
+    // the wind arrows were drawn in pale ink on a light map — invisible.
+    // Both dark grounds — the Esri imagery and the Esri dark canvas — need
+    // paper ink for the wind; ink-2 would vanish into them.
+    const basemapIsDark = activeMapStyle === ESRI_SATELLITE_STYLE || activeMapStyle === ESRI_DARK_STYLE;
+    // The wind legend's swatch is --ink-2, so the arrows have to be ink-2 too
+    // on the paper basemap. On the dark satellite basemap they are paper.
+    // The same ink the legend swatch uses: groundInk() is the single fact.
+    const basemapInk = groundInk(basemapIsDark);
+
+    /* The label voice follows the ground it sits on. On paper: ink #101010
+       with a paper halo. On a dark ground: paper #f7f5ef with an ink halo.
+       Same voice, opposite polarity — a printed label over imagery knocks
+       the ground out rather than wearing a black outline. */
+    const labelInk = basemapIsDark ? '#f7f5ef' : '#101010';
+    const labelHalo = basemapIsDark ? 'rgba(16,16,16,0.85)' : 'rgba(247,245,239,0.9)';
+    /* Two labels keep an accent because they annotate a coloured mark. The
+       accent flips brightness with the ground so it stays legible. */
+    const labelSeverity = basemapIsDark ? '#f37420' : '#a72144';
+    const labelMilitary = basemapIsDark ? '#f99d1b' : '#8a5a00';
 
     useEffect(() => {
         const map = mapRef.current?.getMap?.();
@@ -577,46 +635,69 @@ const MapContainer = ({
         // demoting ESRI → OSM and stripping flights/vessels MapLibre layers.
     }, []);
 
-    const handleMapError = useCallback((event) => {
+    // One place that understands what a MapLibre error means.
+    //
+    // The map's `error` event reaches us twice: through react-map-gl's
+    // `onError` prop and through `map.on('error')`. Both land here, and the
+    // same event object is deduped by a WeakSet so a single failure cannot
+    // advance the style fallback twice.
+    const seenMapErrorsRef = useRef(new WeakSet());
+
+    const recordMapError = useCallback((event) => {
+        if (event && typeof event === 'object') {
+            if (seenMapErrorsRef.current.has(event)) return;
+            seenMapErrorsRef.current.add(event);
+        }
+
         const sourceId = event?.sourceId || event?.source?.id || event?.error?.sourceId;
         if (sourceId) {
             if (isBasemapSourceId(sourceId)) noteBasemapFailure();
+            if (!failedSourcesRef.current.has(sourceId)) {
+                const next = new Set(failedSourcesRef.current);
+                next.add(sourceId);
+                failedSourcesRef.current = next;
+                setFailedSources(next);
+            }
             return;
         }
 
         const message = event?.error?.message || event?.message || '';
-        if (message && !/style|stylesheet|glyph/i.test(message)) return;
+        // "layers.<id>.paint.<prop>: …" — the layer was refused by the style
+        // validator and will never draw. MapLibre does not throw for this and
+        // does not log it: without this the map silently disagrees with its
+        // own legend, which is the one thing this console must never do.
+        const rejected = /^layers\.([^.\s]+)\./.exec(message);
+        if (rejected) {
+            const layerId = rejected[1];
+            if (!rejectedLayersRef.current.has(layerId)) {
+                const next = new Set(rejectedLayersRef.current);
+                next.add(layerId);
+                rejectedLayersRef.current = next;
+                setRejectedLayers(next);
+            }
+            return;
+        }
 
-        advanceStyleFallback();
+        if (message && /style|stylesheet|glyph/i.test(message)) {
+            advanceStyleFallback();
+        }
     }, [advanceStyleFallback, isBasemapSourceId, noteBasemapFailure]);
 
-    // Wire MapLibre's runtime error events. react-map-gl's <Map onError> only
-    // surfaces some errors; the underlying map.on('error') is the canonical hook
-    // that fires for tile load failures, source errors, and style errors.
+    const handleMapError = useCallback((event) => {
+        recordMapError(event);
+    }, [recordMapError]);
+
+    // Wire MapLibre's runtime error events. react-map-gl publishes the map
+    // instance only after an async import, so this effect has to wait for
+    // `mapReady` — at mount `mapRef.current` is still null and the handler
+    // was never attached at all.
     useEffect(() => {
         const map = mapRef.current?.getMap?.();
         if (!map) return undefined;
-        const handler = (e) => {
-            const sourceId = e?.sourceId || e?.source?.id || e?.error?.sourceId;
-            if (sourceId) {
-                if (isBasemapSourceId(sourceId)) noteBasemapFailure();
-                if (!failedSourcesRef.current.has(sourceId)) {
-                    const next = new Set(failedSourcesRef.current);
-                    next.add(sourceId);
-                    failedSourcesRef.current = next;
-                    setFailedSources(next);
-                }
-                return;
-            }
-
-            const message = e?.error?.message || e?.message || '';
-            if (message && /style|stylesheet|glyph/i.test(message)) {
-                advanceStyleFallback();
-            }
-        };
+        const handler = (e) => recordMapError(e);
         map.on('error', handler);
         return () => { map.off('error', handler); };
-    }, [mapStyle, advanceStyleFallback, isBasemapSourceId, noteBasemapFailure]);
+    }, [mapReady, recordMapError]);
 
     const repaintMap = useCallback(() => {
         const map = mapRef.current?.getMap?.();
@@ -658,6 +739,7 @@ const MapContainer = ({
 
     const handleMapLoad = useCallback(() => {
         setMapReady(true);
+        setMapLoadStalled(false);
         const map = mapRef.current?.getMap?.();
         if (map && typeof window !== 'undefined') {
             window.__GM_MAP__ = map;
@@ -672,10 +754,109 @@ const MapContainer = ({
         }
     }, []);
 
+    /* Honest failure: a map that never settles has no data layers. Say so
+       rather than let an empty theatre imply an empty world.
+
+       The watchdog asks the map before accusing it. `load` is a one-shot — it
+       fires once per map instance and never again after a basemap switch — so
+       trusting the event alone raised "Data layers unavailable" over a map
+       whose layers were all drawn. A false alarm in the one place the map is
+       allowed to complain is worse than no alarm.
+
+       `map.loaded()` is the authority: it is true only when the style is
+       loaded AND every source has loaded, which is exactly the state the
+       notice claims is missing. */
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            const map = mapRef.current?.getMap?.();
+            if (map?.loaded?.()) {
+                setMapReady(true);
+                setMapLoadStalled(false);
+                return;
+            }
+            setMapLoadStalled(true);
+        }, MAP_LOAD_STALL_MS);
+        return () => window.clearTimeout(timer);
+    }, [mapReady, activeMapStyleKey]);
+
+    // A basemap switch is a fresh load: re-arm the watchdog, or a style that
+    // never arrives after a switch could never be reported. The ready flag is
+    // NOT cleared — the map instance is the same, only its style changed, and
+    // clearing it detached the error handler for no reason.
+    useEffect(() => {
+        setMapLoadStalled(false);
+    }, [activeMapStyleKey]);
+
+    // `load` fires once; `idle` settles after every style change. This is
+    // what clears the notice the moment the new basemap is actually drawn.
+    useEffect(() => {
+        if (!mapReady) return undefined;
+        const map = mapRef.current?.getMap?.();
+        if (!map) return undefined;
+        const settle = () => {
+            if (!map.loaded?.()) return;
+            setMapReady(true);
+            setMapLoadStalled(false);
+        };
+        map.on('idle', settle);
+        return () => { map.off('idle', settle); };
+    }, [mapReady]);
+
     useEffect(() => {
         if (!mapReady) return undefined;
         const timer = window.setTimeout(() => setTrafficDeferredReady(true), TRAFFIC_DEFER_MS);
         return () => window.clearTimeout(timer);
+    }, [mapReady]);
+
+    /* A named tag is pushed inwards at a viewport edge. The border tags used
+       to be centred on their point, so on a phone the Cambodia tag hung half
+       off the screen and read as a clipped name — a lie about what is there.
+       react-map-gl's Marker has no `anchor` prop (it is silently ignored),
+       so the tag is moved with a pixel `offset` instead, sized from the tag's
+       own measured width. */
+    const borderTagRefs = useRef({});
+    const [markerOffsets, setMarkerOffsets] = useState({});
+    useEffect(() => {
+        if (!mapReady) return undefined;
+        const map = mapRef.current?.getMap?.();
+        if (!map) return undefined;
+        let frame = 0;
+        const recompute = () => {
+            if (frame) return;
+            frame = window.requestAnimationFrame(() => {
+                frame = 0;
+                const width = map.getContainer?.().clientWidth || 0;
+                if (!width) return;
+                const next = {};
+                for (const b of THAILAND_BORDER_GEOJSON.features) {
+                    const point = map.project(b.geometry.coordinates);
+                    const tagWidth = borderTagRefs.current[b.properties.id]?.offsetWidth || 0;
+                    let x = 0;
+                    /* Only a tag whose point is on screen gets pushed in. A tag
+                       for a point outside the view stays out of the view, the
+                       way MapLibre leaves it — otherwise a name appears at the
+                       edge pointing at nothing. */
+                    if (tagWidth && point.x >= 0 && point.x <= width) {
+                        if (point.x - tagWidth / 2 < EDGE_TAG_MARGIN_PX) x = tagWidth / 2 + EDGE_TAG_MARGIN_PX - point.x;
+                        else if (point.x + tagWidth / 2 > width - EDGE_TAG_MARGIN_PX) x = width - EDGE_TAG_MARGIN_PX - point.x - tagWidth / 2;
+                    }
+                    next[b.properties.id] = { x, y: 0 };
+                }
+                setMarkerOffsets((prev) => {
+                    const same = Object.keys(next).length === Object.keys(prev).length
+                        && Object.entries(next).every(([id, o]) => prev[id] && prev[id].x === o.x && prev[id].y === o.y);
+                    return same ? prev : next;
+                });
+            });
+        };
+        map.on('move', recompute);
+        map.on('resize', recompute);
+        recompute();
+        return () => {
+            if (frame) window.cancelAnimationFrame(frame);
+            map.off('move', recompute);
+            map.off('resize', recompute);
+        };
     }, [mapReady]);
 
     const interactiveLayerIds = useMemo(() => {
@@ -786,6 +967,34 @@ const MapContainer = ({
         intervalMs: 10 * 60 * 1000,
         isUsable: hasFeatureData
     });
+    const windResource = useLiveResource(useCallback(() => fetchWind(viewMode), [viewMode]), {
+        cacheKey: `map:wind:${viewMode}`,
+        enabled: activeLayers.includes('wind'),
+        intervalMs: 15 * 60 * 1000,
+        isUsable: hasFeatureData
+    });
+    // The transport level — 850 hPa, about 1500 m up — is the air that actually
+    // carries the haze, so it is the level the map draws when it has it. The
+    // surface field is the fallback, and the plate says which one is on the
+    // map: a level swap that nobody states would be the map quietly changing
+    // what it is telling you.
+    const transportWindResource = useLiveResource(useCallback(() => fetchTransportWind(viewMode), [viewMode]), {
+        cacheKey: `map:wind850:${viewMode}`,
+        enabled: activeLayers.includes('wind'),
+        intervalMs: 30 * 60 * 1000,
+        isUsable: hasFeatureData
+    });
+    const windDrawnData = transportWindResource.data?.features?.length
+        ? transportWindResource.data
+        : windResource.data;
+    const windDrawnIsTransport = windDrawnData === transportWindResource.data;
+    const windBarbData = useMemo(() => windBarbs(windDrawnData), [windDrawnData]);
+    const typhoonResource = useLiveResource(useCallback(() => fetchTyphoon(), []), {
+        cacheKey: 'map:typhoon',
+        enabled: activeLayers.includes('typhoon'),
+        intervalMs: 30 * 60 * 1000,
+        isUsable: hasFeatureData
+    });
     const infraResource = useLiveResource(useCallback(() => fetchInfrastructure(), []), {
         cacheKey: 'map:infrastructure',
         enabled: activeLayers.includes('infrastructure'),
@@ -843,7 +1052,11 @@ const MapContainer = ({
     const kineticTrajectoriesGeoJson = useMemo(() => getKineticTrajectoriesGeoJson(), []);
     const blackoutsGeoJson = useMemo(() => getConflictBlackoutsGeoJson(viewMode), [viewMode]);
 
-    const [pulseGeoJson, setPulseGeoJson] = useState(() => generateKineticPulsesGeoJson(Date.now()));
+    // Initial frame only; the animation below writes straight to the MapLibre
+    // source. Driving it through React state re-rendered this whole component
+    // 25x a second and tripped React's "Maximum update depth exceeded" (#185)
+    // on the Middle East build whenever the kinetic layer was on.
+    const [pulseGeoJson] = useState(() => generateKineticPulsesGeoJson(Date.now()));
     useEffect(() => {
         if (!activeLayers.includes('kinetic')) return;
         let animId;
@@ -851,7 +1064,10 @@ const MapContainer = ({
         const animate = (time) => {
             if (time - lastUpdate > 40) {
                 lastUpdate = time;
-                setPulseGeoJson(generateKineticPulsesGeoJson(Date.now()));
+                const source = mapRef.current?.getMap?.()?.getSource?.('kinetic-pulses-data');
+                if (source && typeof source.setData === 'function') {
+                    source.setData(generateKineticPulsesGeoJson(Date.now()));
+                }
             }
             animId = requestAnimationFrame(animate);
         };
@@ -946,12 +1162,20 @@ const MapContainer = ({
         if (hrs < 24) return `${hrs}h old`;
         return `${Math.floor(hrs / 24)}d old`;
     };
+    // Offline is not calm. A feed that ERRORED is not a feed that found
+    // nothing: the plate has to say which of the two it is.
     const flightSourceLabel = visibleFlightCount > 0
         ? `ADS-B · ${ageLabel(flightCollectedAt) || 'age unknown'}`
-        : (flightsResource.isLoading ? 'Loading ADS-B…' : (flightsResource.isStale ? 'ADS-B stale' : 'ADS-B'));
+        : (flightsResource.isLoading
+            ? 'Loading ADS-B…'
+            : flightsResource.error
+                ? 'ADS-B feed unavailable'
+                : (flightsResource.isStale ? 'ADS-B stale' : 'ADS-B'));
     const vesselsNeedKey = globalVesselsData?.meta?.requiresKey;
     const vesselMeta = globalVesselsData?.meta;
-    const vesselSourceLabel = formatVesselSourceLabel(vesselMeta);
+    const vesselSourceLabel = vesselsResource.error && !globalVesselCount
+        ? 'AIS feed unavailable'
+        : formatVesselSourceLabel(vesselMeta);
     const axiomOverwatchActive = vesselMeta?.aisSource === 'axiom-overwatch'
         || vesselMeta?.source?.includes('axiom-overwatch');
     // FIRMS and ACLED sit on the same map as traffic with no provenance line of
@@ -969,10 +1193,193 @@ const MapContainer = ({
     const acledCount = acledRaw?.features?.length ?? 0;
     const acledSourceLabel = acledLive
         ? acledCount + (acledRaw?.truncated ? '+' : '') + ' events · ACLED · since ' + (acledRaw?.since || '—')
-        : acledCount > 0 ? acledCount + ' events · DEMO — not ACLED'
+        : acledCount > 0 ? acledCount + ' sample events · ' + acledDemoRange(acledRaw?.features) + ' · ACLED not connected'
             : acledResource.isLoading ? 'Loading events…' : 'Events: no data';
+    // The haze reading, stated plainly. A map layer that carries a number has
+    // to carry the number, not just a colour.
+    const worstAqi = useMemo(() => {
+        let worst = null;
+        for (const feature of aqiData?.features || []) {
+            const aqi = feature.properties?.aqi;
+            if (!Number.isFinite(aqi)) continue;
+            if (worst === null || aqi > worst.aqi) {
+                worst = {
+                    aqi,
+                    city: feature.properties?.city,
+                    color: feature.properties?.color,
+                    category: feature.properties?.category
+                };
+            }
+        }
+        return worst;
+    }, [aqiData]);
+    const windMeta = windDrawnData?.meta;
+    const typhoonMeta = typhoonResource.data?.meta;
+
     const legendVisible = flightsLayerActive || vesselsLayerActive
-        || activeLayers.includes('firms') || activeLayers.includes('conflicts');
+        || activeLayers.includes('firms') || activeLayers.includes('conflicts')
+        || activeLayers.includes('aqi') || activeLayers.includes('wind')
+        || activeLayers.includes('cables') || activeLayers.includes('typhoon');
+
+    /* THE PLATE SAYS WHAT IT IS HOLDING.
+     *
+     * A phone's plate is a list that scrolls, and the scroll is only honest if
+     * the plate admits it. It used to hold eight readings in a 320px box: the
+     * list scrolled, four readings and every qualification below the fold were
+     * simply not there, the last visible row was cut through the middle of a
+     * glyph, and nothing on the plate said a word about it. A box that shows
+     * four of eight readings and says nothing is a box that lies about what it
+     * holds - and the qualifications that went missing were the ones that say
+     * what the new marks ARE.
+     *
+     * So the plate is a column: a head, a LIST that scrolls, and a foot that
+     * names how many readings are below the fold. The foot is pinned outside
+     * the scroller, so it keeps telling the truth while the reader scrolls,
+     * and it is not there at all when nothing is hidden. */
+    const plateListRef = useRef(null);
+    const [plateBelow, setPlateBelow] = useState(0);
+    const measurePlate = useCallback(() => {
+        const list = plateListRef.current;
+        const plate = list?.parentElement;
+        if (!list || !plate) return;
+        const rows = Array.from(list.querySelectorAll('.map-legend-item'));
+        if (!rows.length) { setPlateBelow(0); return; }
+
+        /* THE PLATE SHOWS WHOLE READINGS.
+         *
+         * The list is fitted to the room the plate has, and it is fitted in
+         * WHOLE readings. It used to be cut wherever the box ended, and a
+         * reading sliced through the middle of its own glyph - "ACLED not
+         * connected . Mar", with the tops of the letters sliced off - reads as
+         * a broken plate, not as a list that continues. A plate that shows
+         * three readings and says "5 more below" is an instrument; a plate
+         * that shows three and a half is a box that cut itself.
+         *
+         * THE ROOM IS MEASURED WITH THE DISCLOSURE'S BAND RESERVED.
+         *
+         * The band - the strip that says how much is below the fold - only
+         * exists while something is hidden. So the plate's own height is
+         * different depending on whether the disclosure is showing, and
+         * measuring the room against the plate's CURRENT height made the
+         * answer depend on the very state the measurement was trying to
+         * correct. The plate found itself 26px short, clipped the list by one
+         * reading, and the disclosure it summoned took another 26px: a
+         * ratchet, down to seven of eight readings at a width where the plate
+         * had room for all eight. No resize undid it, because every
+         * measurement reproduced it.
+         *
+         * So the band is held open - invisible, but there - while the room is
+         * measured, and the room is the plate's ceiling minus what the plate
+         * spends on everything that is not a reading. The answer no longer
+         * depends on the moment it was taken. */
+        const ps = getComputedStyle(plate);
+        const padY = (parseFloat(ps.paddingTop) || 0) + (parseFloat(ps.paddingBottom) || 0);
+        const head = plate.querySelector('.map-legend-title');
+        const headH = head
+            ? head.getBoundingClientRect().height + (parseFloat(getComputedStyle(head).marginBottom) || 0)
+            : 0;
+        const chrome = padY + headH;
+
+        const foot = plate.querySelector('.map-legend-more');
+        const prevDisplay = foot ? foot.style.display : null;
+        const prevVisibility = foot ? foot.style.visibility : null;
+        if (foot) {
+            foot.style.display = 'flex';
+            foot.style.visibility = 'hidden';
+        }
+
+        /* And the list is measured UNCONSTRAINED, so the room is the room
+         * the readings need, not the room a previous fit left behind. */
+        list.style.maxHeight = 'none';
+        void plate.offsetHeight;
+
+        /* The band, measured off the element rather than assumed: its height
+         * plus its margin is the strip it occupies. */
+        const band = foot
+            ? foot.getBoundingClientRect().height + (parseFloat(getComputedStyle(foot).marginTop) || 0)
+            : (parseFloat(ps.getPropertyValue('--plate-foot-h')) || 0);
+        const plateBox = plate.getBoundingClientRect().height;
+        const borders = (parseFloat(ps.borderTopWidth) || 0) + (parseFloat(ps.borderBottomWidth) || 0);
+        if (foot) {
+            foot.style.display = prevDisplay;
+            foot.style.visibility = prevVisibility;
+        }
+
+        /* Row heights are fractional and offsetHeight rounds them, so a sum of
+         * rounded rows is a few pixels LONGER than the list it came from.
+         * That slack was enough to make the plate believe it was short and
+         * clip a reading that was in fact fully visible. So the fit below is
+         * in true heights, and when every row fits, no limit is set at all. */
+        const rowsSum = rows.reduce((sum, r) => sum + r.getBoundingClientRect().height, 0);
+
+        /* THE ROOM IS THE READINGS, OR THE CEILING — WHICHEVER IS SMALLER.
+         *
+         * The plate's box is its own content, so measuring the room from the
+         * box hands back the content to the pixel — and half a pixel of
+         * rounding was enough to make the plate believe it was short and
+         * hold back a WHOLE reading: 420.7px of rows in a room of 420. So
+         * the room is the rows themselves, unless the plate is at its
+         * ceiling, and then the room is what the ceiling leaves. */
+        const box = plateBox - borders;
+        const need = chrome + rowsSum + band;
+        const room = need <= box + 0.5
+            ? rowsSum
+            : Math.max(0, box - chrome - band);
+
+        const fitRows = (space) => {
+            let used = 0;
+            let n = 0;
+            for (const r of rows) {
+                const h = r.getBoundingClientRect().height;
+                if (used + h > space + 0.5) break;
+                used += h;
+                n += 1;
+            }
+            return { used, all: n === rows.length };
+        };
+        let fit = fitRows(room);
+        list.style.maxHeight = fit.all ? 'none' : `${fit.used}px`;
+        /* The plate's own ceiling can squeeze the list below the height we
+         * asked for - and it can do it to a fit that claimed every row
+         * fitted. Re-fit against the room the list really has. */
+        if (list.clientHeight < fit.used - 1) {
+            fit = fitRows(list.clientHeight);
+            list.style.maxHeight = `${fit.used}px`;
+        }
+
+        const viewBottom = list.scrollTop + list.clientHeight;
+        const below = rows.filter(
+            (r) => r.offsetTop - list.scrollTop + r.offsetHeight > viewBottom + 1
+        ).length;
+        setPlateBelow(below);
+    }, []);
+    useLayoutEffect(() => {
+        const list = plateListRef.current;
+        if (!list) return undefined;
+        measurePlate();
+        /* The fit writes the list's height, so a ResizeObserver on the list
+         * is a LOOP: the observer sees the write the fit just made and calls
+         * the fit again, forever, and every call measures a half-written
+         * layout. So the plate watches the DOM for new readings and the
+         * window for a new viewport, and never watches its own output. */
+        const observer = new MutationObserver(measurePlate);
+        observer.observe(list, { childList: true, subtree: true, characterData: true });
+        window.addEventListener('resize', measurePlate);
+        /* The plate's ceiling is a share of the MAP's height, and the map
+         * settles after first paint. A fit taken while the map was still
+         * short locked the list at a short height and never looked again.
+         * The map's box does not depend on the plate (the plate floats over
+         * it), so watching the map cannot loop the way watching the list does. */
+        const area = list.parentElement?.parentElement;
+        const sizeWatch = area && typeof ResizeObserver !== 'undefined'
+            ? new ResizeObserver(measurePlate) : null;
+        if (sizeWatch) sizeWatch.observe(area);
+        return () => {
+            observer.disconnect();
+            if (sizeWatch) sizeWatch.disconnect();
+            window.removeEventListener('resize', measurePlate);
+        };
+    }, [measurePlate, legendVisible, activeLayers]);
     const prevFlightStatsRef = useRef(null);
     useEffect(() => {
         const next = {
@@ -1062,6 +1469,7 @@ const MapContainer = ({
     return (
         <div className="map-wrapper" ref={wrapperRef}>
             <Map
+                attributionControl={{ compact: true }}
                 ref={mapRef}
                 minZoom={viewMode === 'global' ? 1.5 : MAP_MIN_ZOOM}
                 maxZoom={MAP_MAX_ZOOM}
@@ -1106,16 +1514,6 @@ const MapContainer = ({
 
                         <Source id="operational-corridors" type="geojson" data={OPERATIONAL_CORRIDORS}>
                             <Layer
-                                id="operational-corridors-glow"
-                                type="line"
-                                paint={{
-                                    'line-color': ['get', 'color'],
-                                    'line-width': ['get', 'glow'],
-                                    'line-opacity': 0.08,
-                                    'line-blur': 1.3
-                                }}
-                            />
-                            <Layer
                                 id="operational-corridors-core"
                                 type="line"
                                 paint={{
@@ -1127,16 +1525,6 @@ const MapContainer = ({
                         </Source>
 
                         <Source id="anchor-points" type="geojson" data={ANCHOR_POINTS}>
-                            <Layer
-                                id="anchor-points-glow"
-                                type="circle"
-                                paint={{
-                                    'circle-color': ['get', 'color'],
-                                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, ['get', 'radius'], 8, ['*', ['get', 'radius'], 1.8]],
-                                    'circle-opacity': 0.07,
-                                    'circle-blur': 0.7
-                                }}
-                            />
                             <Layer
                                 id="anchor-points-core"
                                 type="circle"
@@ -1172,15 +1560,6 @@ const MapContainer = ({
 
                         <Source id="city-network" type="geojson" data={CITY_NETWORK}>
                             <Layer
-                                id="city-network-glow"
-                                type="line"
-                                paint={{
-                                    'line-color': ['get', 'color'],
-                                    'line-width': 6,
-                                    'line-opacity': 0.06
-                                }}
-                            />
-                            <Layer
                                 id="city-network-core"
                                 type="line"
                                 paint={{
@@ -1193,16 +1572,6 @@ const MapContainer = ({
                         </Source>
 
                         <Source id="city-beacons" type="geojson" data={CITY_BEACONS}>
-                            <Layer
-                                id="city-beacons-glow"
-                                type="circle"
-                                paint={{
-                                    'circle-color': ['get', 'color'],
-                                    'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 10, 8, 16],
-                                    'circle-opacity': 0.08,
-                                    'circle-blur': 0.8
-                                }}
-                            />
                             <Layer
                                 id="city-beacons-core"
                                 type="circle"
@@ -1221,13 +1590,13 @@ const MapContainer = ({
                                 layout={{
                                     'text-field': ['get', 'name'],
                                     'text-size': 11,
-                                    'text-font': ['Open Sans Bold'],
+                                    'text-font': ['Noto Sans Bold'],
                                     'text-offset': [0, 1.25],
                                     'text-anchor': 'top'
                                 }}
                                 paint={{
-                                    'text-color': '#dbeafe',
-                                    'text-halo-color': 'rgba(5, 14, 32, 0.9)',
+                                    'text-color': labelInk,
+                                    'text-halo-color': labelHalo,
                                     'text-halo-width': 1
                                 }}
                             />
@@ -1287,7 +1656,7 @@ const MapContainer = ({
                     <Source id="sar-footprint" type="geojson"
                         data={{ type: 'Feature', geometry: sarScene.geometry, properties: {} }}>
                         <Layer id="sar-footprint-line" type="line"
-                            paint={{ 'line-color': '#38bdf8', 'line-width': 1, 'line-opacity': 0.7 }} />
+                            paint={{ 'line-color': '#006eb8', 'line-width': 1, 'line-opacity': 0.7 }} />
                     </Source>
                 )}
                 {EO_TILE_LAYERS.map((eoLayer) => {
@@ -1337,7 +1706,7 @@ const MapContainer = ({
                                     id="copernicus-preview-footprint-fill"
                                     type="fill"
                                     paint={{
-                                        'fill-color': copernicusPreview.preset === 'ndvi' ? '#10b981' : '#38bdf8',
+                                        'fill-color': copernicusPreview.preset === 'ndvi' ? '#1a7444' : '#006eb8',
                                         'fill-opacity': 0.08
                                     }}
                                 />
@@ -1345,7 +1714,7 @@ const MapContainer = ({
                                     id="copernicus-preview-footprint-line"
                                     type="line"
                                     paint={{
-                                        'line-color': copernicusPreview.preset === 'ndvi' ? '#10b981' : '#38bdf8',
+                                        'line-color': copernicusPreview.preset === 'ndvi' ? '#1a7444' : '#006eb8',
                                         'line-width': 1.5,
                                         'line-dasharray': [2, 2],
                                         'line-opacity': 0.75
@@ -1368,12 +1737,12 @@ const MapContainer = ({
                                     'step',
                                     ['coalesce', ['get', 'sdgValue'], 0],
                                     'rgba(148, 163, 184, 0.2)', // 0 (or null fallback) = grey
-                                    20, '#fca5a5',             // 0-20% = light red
-                                    40, '#f87171',             // 20-40% = red
-                                    60, '#fcd34d',             // 40-60% = yellow
-                                    80, '#86efac',             // 60-80% = light green
-                                    95, '#4ade80',             // 80-95% = green
-                                    100, '#22c55e'             // >95% = dark green
+                                    20, '#a72144',             // 0-20% = light red
+                                    40, '#a72144',             // 20-40% = red
+                                    60, '#8a5a00',             // 40-60% = yellow
+                                    80, '#489b6e',             // 60-80% = light green
+                                    95, '#1a7444',             // 80-95% = green
+                                    100, '#1a7444'             // >95% = dark green
                                 ],
                                 'fill-opacity': 0.4
                             }}
@@ -1383,8 +1752,158 @@ const MapContainer = ({
                             id="sdg-line"
                             type="line"
                             paint={{
-                                'line-color': 'var(--ink-3)',
+                                'line-color': '#6b665e',
                                 'line-width': 1
+                            }}
+                        />
+                    </Source>
+                )}
+
+                {/* WIND BARBS — the synoptic glyph. The shaft points downwind:
+                    the way the air moves, the way the haze is pushed. The
+                    feathers carry the strength, one full feather per 10 knots.
+                    Same basemap-aware ink the wind has always had: dark on the
+                    light paper, pale on dark and satellite. */}
+                {activeLayers.includes('wind') && (
+                    <Source id="wind-barbs" type="geojson" data={windBarbData}>
+                        {/* The circle is the place the reading belongs to. Without
+                            it the staff floats and the reader has to guess which
+                            end is the origin. */}
+                        <Layer
+                            id="wind-barbs-station"
+                            type="circle"
+                            filter={['==', ['get', 'kind'], 'station']}
+                            paint={{
+                                'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 1.6, 6, 2.4, 10, 3.2],
+                                'circle-color': basemapInk,
+                                'circle-opacity': [
+                                    'interpolate', ['linear'], ['get', 'speedKmh'],
+                                    0, 0.5, 35, 0.95
+                                ]
+                            }}
+                        />
+                        {/* The staff is drawn heavier than the feathers, as a
+                            barb is. Two layers, because one line layer carries
+                            one weight, and a field of uniform hair is not the
+                            glyph anyone recognises. */}
+                        <Layer
+                            id="wind-barbs-staff"
+                            type="line"
+                            filter={['==', ['get', 'kind'], 'shaft']}
+                            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                            paint={{
+                                'line-color': basemapInk,
+                                // `zoom` may only be the input of a TOP-LEVEL
+                                // interpolate. Wrapping it in `['*', …]` made
+                                // MapLibre reject the whole layer in silence —
+                                // the legend promised 117 arrows and the map
+                                // drew none.
+                                'line-width': [
+                                    'interpolate', ['linear'], ['zoom'],
+                                    3, 1.5, 6, 2.1, 10, 2.9
+                                ],
+                                'line-opacity': [
+                                    'interpolate', ['linear'], ['get', 'speedKmh'],
+                                    0, 0.4, 35, 0.9
+                                ]
+                            }}
+                        />
+                        <Layer
+                            id="wind-barbs-feathers"
+                            type="line"
+                            filter={['==', ['get', 'kind'], 'barbs']}
+                            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                            paint={{
+                                'line-color': basemapInk,
+                                'line-width': [
+                                    'interpolate', ['linear'], ['zoom'],
+                                    3, 1.1, 6, 1.6, 10, 2.2
+                                ],
+                                'line-opacity': [
+                                    'interpolate', ['linear'], ['get', 'speedKmh'],
+                                    0, 0.4, 35, 0.95
+                                ]
+                            }}
+                        />
+                    </Source>
+                )}
+
+                {/* THE DEPRESSION — JMA's analysed tropical cyclone.
+                    The gale and storm areas are the analyst's quadrant radii,
+                    not a measured wind swath; the track is a forecast after
+                    the last observed centre. The plate says which is which. */}
+                {activeLayers.includes('typhoon') && typhoonResource.data?.features?.length > 0 && (
+                    <Source id="typhoon-data" type="geojson" data={typhoonResource.data}>
+                        <Layer
+                            id="typhoon-gale-fill"
+                            type="fill"
+                            filter={['==', ['get', 'kind'], 'galeArea']}
+                            paint={{
+                                'fill-color': wash(MARK.storm, 0.18),
+                                'fill-outline-color': MARK.storm,
+                                'fill-opacity': 0.9
+                            }}
+                        />
+                        <Layer
+                            id="typhoon-storm-fill"
+                            type="fill"
+                            filter={['==', ['get', 'kind'], 'stormArea']}
+                            paint={{
+                                'fill-color': wash(MARK.storm, 0.36),
+                                'fill-outline-color': MARK.storm,
+                                'fill-opacity': 0.95
+                            }}
+                        />
+                        <Layer
+                            id="typhoon-track-past"
+                            type="line"
+                            filter={['==', ['get', 'kind'], 'trackPast']}
+                            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                            paint={{
+                                'line-color': MARK.storm,
+                                'line-width': 2.2,
+                                'line-opacity': 0.9
+                            }}
+                        />
+                        <Layer
+                            id="typhoon-track-forecast"
+                            type="line"
+                            filter={['==', ['get', 'kind'], 'trackForecast']}
+                            layout={{ 'line-cap': 'butt', 'line-join': 'round' }}
+                            paint={{
+                                'line-color': MARK.storm,
+                                'line-width': 1.6,
+                                'line-opacity': 0.6,
+                                'line-dasharray': [3, 3]
+                            }}
+                        />
+                        <Layer
+                            id="typhoon-centre"
+                            type="circle"
+                            filter={['==', ['get', 'kind'], 'centre']}
+                            paint={{
+                                'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 4, 6, 7, 10, 10],
+                                'circle-color': MARK.storm,
+                                'circle-stroke-color': labelHalo,
+                                'circle-stroke-width': 1.6
+                            }}
+                        />
+                        <Layer
+                            id="typhoon-centre-label"
+                            type="symbol"
+                            filter={['==', ['get', 'kind'], 'centre']}
+                            layout={{
+                                'text-field': ['concat', ['get', 'name'], ' · ', ['to-string', ['get', 'maxWindKt']], ' kt'],
+                                'text-size': 11,
+                                'text-font': ['Noto Sans Regular'],
+                                'text-offset': [0, 1.6],
+                                'text-anchor': 'top',
+                                'text-allow-overlap': false
+                            }}
+                            paint={{
+                                'text-color': labelInk,
+                                'text-halo-color': labelHalo,
+                                'text-halo-width': 1.4
                             }}
                         />
                     </Source>
@@ -1399,18 +1918,23 @@ const MapContainer = ({
                             maxzoom={8}
                             paint={{
                                 'heatmap-weight': ['interpolate', ['linear'], ['get', 'frp'], 0, 0.1, 50, 0.5, 200, 1],
-                                'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 2, 0.3, 7, 1],
+                                /* One hue, deepening with density. The old ramp ran
+                                   red → pale yellow, so the densest cells printed
+                                   brighter than the paper ground and took the map
+                                   over — and the yellow core contradicted the red
+                                   swatch the legend promises. A density field
+                                   has to agree with its own key. */
+                                'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 2, 0.2, 7, 0.85],
                                 'heatmap-color': [
                                     'interpolate', ['linear'], ['heatmap-density'],
-                                    0, 'rgba(0,0,0,0)',
-                                    0.2, 'rgba(255,100,50,0.15)',
-                                    0.4, 'rgba(255,80,30,0.3)',
-                                    0.6, 'rgba(255,50,20,0.5)',
-                                    0.8, 'rgba(255,30,10,0.7)',
-                                    1, 'rgba(255,255,100,0.9)'
+                                    0, 'rgba(167,33,68,0)',
+                                    0.25, 'rgba(167,33,68,0.16)',
+                                    0.5, 'rgba(167,33,68,0.34)',
+                                    0.75, 'rgba(167,33,68,0.56)',
+                                    1, 'rgba(167,33,68,0.78)'
                                 ],
-                                'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 2, 8, 6, 20, 8, 30],
-                                'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.8, 8, 0]
+                                'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 2, 8, 6, 18, 8, 26],
+                                'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.75, 8, 0]
                             }}
                         />
                         <Layer
@@ -1420,15 +1944,18 @@ const MapContainer = ({
                             paint={{
                                 'circle-color': [
                                     'case',
-                                    ['==', ['get', 'confidence'], 'high'], '#ff3b30',
-                                    ['==', ['get', 'confidence'], 'h'], '#ff3b30',
-                                    '#ff8c42'
+                                    ['==', ['get', 'confidence'], 'high'], MARK.thermal,
+                                    ['==', ['get', 'confidence'], 'h'], MARK.thermal,
+                                    MARK.thermalLow
                                 ],
                                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 2, 8, 4, 12, 8],
                                 'circle-opacity': 0.8,
-                                'circle-blur': 0.3,
+                                /* No blur. A mark is drawn once, at one weight:
+                                   a soft-edged detection is a glow with a
+                                   smaller budget, and the plate's key claims a
+                                   flat red. */
                                 'circle-stroke-width': 0.5,
-                                'circle-stroke-color': 'var(--ink-3)'
+                                'circle-stroke-color': '#6b665e'
                             }}
                         />
                     </Source>
@@ -1443,26 +1970,26 @@ const MapContainer = ({
                             paint={{
                                 'circle-color': [
                                     'match', ['get', 'status'],
-                                    'alert', '#ef4444',
-                                    'damaged', '#ef4444',
-                                    'closed', '#dc2626',
+                                    'alert', '#a72144',
+                                    'damaged', '#a72144',
+                                    'closed', '#a72144',
                                     'at_risk', '#f59e0b',
                                     'intermittent', '#f59e0b',
-                                    'monitoring', '#eab308',
-                                    '#22c55e'
+                                    'monitoring', '#8a5a00',
+                                    '#1a7444'
                                 ],
                                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 4, 8, 8],
                                 'circle-opacity': 0.7,
                                 'circle-stroke-width': 1.5,
                                 'circle-stroke-color': [
                                     'match', ['get', 'status'],
-                                    'alert', '#ef4444',
-                                    'damaged', '#ef4444',
-                                    'closed', '#dc2626',
+                                    'alert', '#a72144',
+                                    'damaged', '#a72144',
+                                    'closed', '#a72144',
                                     'at_risk', '#f59e0b',
                                     'intermittent', '#f59e0b',
-                                    'monitoring', '#eab308',
-                                    '#22c55e'
+                                    'monitoring', '#8a5a00',
+                                    '#1a7444'
                                 ],
                                 'circle-stroke-opacity': 0.3
                             }}
@@ -1474,13 +2001,13 @@ const MapContainer = ({
                             layout={{
                                 'text-field': ['get', 'name'],
                                 'text-size': 10,
-                                'text-font': ['Open Sans Regular'],
+                                'text-font': ['Noto Sans Regular'],
                                 'text-offset': [0, 1.2],
                                 'text-anchor': 'top'
                             }}
                             paint={{
-                                'text-color': 'var(--ink-2)',
-                                'text-halo-color': 'rgba(0,0,0,0.8)',
+                                'text-color': labelInk,
+                                'text-halo-color': labelHalo,
                                 'text-halo-width': 1
                             }}
                         />
@@ -1497,12 +2024,12 @@ const MapContainer = ({
                                 'circle-color': [
                                     'case',
                                     ['==', ['get', 'military'], true],
-                                    '#ef4444',
-                                    '#facc15'
+                                    MARK.military,
+                                    MARK.aircraft
                                 ],
                                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 2.1, 5, 3, 8, 4.5],
                                 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.62, 6, 0.82, 10, 0.9],
-                                'circle-stroke-color': 'rgba(255,255,255,0.42)',
+                                'circle-stroke-color': '#101010',
                                 'circle-stroke-width': 0.6
                             }}
                         />
@@ -1513,15 +2040,15 @@ const MapContainer = ({
                             layout={{
                                 'text-field': ['coalesce', ['get', 'callsign'], ['get', 'hex'], ''],
                                 'text-size': 9,
-                                'text-font': ['Open Sans Regular'],
+                                'text-font': ['Noto Sans Regular'],
                                 'text-offset': [0, 1.3],
                                 'text-anchor': 'top',
                                 'text-allow-overlap': false,
                                 'text-optional': true,
                             }}
                             paint={{
-                                'text-color': '#fde68a',
-                                'text-halo-color': 'rgba(0,0,0,0.8)',
+                                'text-color': labelInk,
+                                'text-halo-color': labelHalo,
                                 'text-halo-width': 1,
                             }}
                         />
@@ -1539,11 +2066,11 @@ const MapContainer = ({
                                     'case',
                                     ['==', ['get', 'type'], 'large_airport'],
                                     '#f59e0b',
-                                    '#f8fafc'
+                                    '#f7f5ef'
                                 ],
                                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 1.5, 5, 2.4, 9, 4.2],
                                 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.55, 6, 0.82],
-                                'circle-stroke-color': 'rgba(0,0,0,0.72)',
+                                'circle-stroke-color': '#101010',
                                 'circle-stroke-width': 0.8
                             }}
                         />
@@ -1554,15 +2081,15 @@ const MapContainer = ({
                             layout={{
                                 'text-field': ['coalesce', ['get', 'iata'], ['get', 'icao'], ''],
                                 'text-size': 9,
-                                'text-font': ['Open Sans Regular'],
+                                'text-font': ['Noto Sans Regular'],
                                 'text-offset': [0, 1.2],
                                 'text-anchor': 'top',
                                 'text-allow-overlap': false,
                                 'text-optional': true,
                             }}
                             paint={{
-                                'text-color': '#f8fafc',
-                                'text-halo-color': 'rgba(0,0,0,0.82)',
+                                'text-color': labelInk,
+                                'text-halo-color': labelHalo,
                                 'text-halo-width': 1,
                             }}
                         />
@@ -1578,15 +2105,18 @@ const MapContainer = ({
                             maxzoom={7}
                             paint={{
                                 'heatmap-weight': ['interpolate', ['linear'], ['get', 'fatalities'], 0, 0.2, 10, 0.6, 50, 1],
-                                'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 2, 0.4, 6, 1],
+                                /* Same rule as the FIRMS field: one hue, deepening
+                                   with density. The old ramp ran yellow → orange
+                                   → red and printed the densest cells brighter
+                                   than the paper ground. */
+                                'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 2, 0.3, 6, 0.9],
                                 'heatmap-color': [
                                     'interpolate', ['linear'], ['heatmap-density'],
-                                    0, 'rgba(0,0,0,0)',
-                                    0.15, 'rgba(255,200,50,0.12)',
-                                    0.3, 'rgba(255,120,30,0.25)',
-                                    0.5, 'rgba(255,60,20,0.45)',
-                                    0.7, 'rgba(200,20,10,0.65)',
-                                    1, 'rgba(180,0,0,0.85)'
+                                    0, 'rgba(167,33,68,0)',
+                                    0.25, 'rgba(167,33,68,0.16)',
+                                    0.5, 'rgba(167,33,68,0.34)',
+                                    0.75, 'rgba(167,33,68,0.54)',
+                                    1, 'rgba(167,33,68,0.72)'
                                 ],
                                 'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 2, 12, 5, 25, 7, 35],
                                 'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.7, 8, 0]
@@ -1597,14 +2127,13 @@ const MapContainer = ({
                             type="circle"
                             minzoom={5}
                             paint={{
-                                'circle-color': [
-                                    'match', ['get', 'eventType'],
-                                    'Battles', '#ef4444',
-                                    'Explosions/Remote violence', '#f97316',
-                                    'Violence against civilians', '#dc2626',
-                                    'Strategic developments', '#3b82f6',
-                                    '#f59e0b'
-                                ],
+                                /* One mark, one colour. The event used to be
+                                   painted in four colours by event type while
+                                   the legend promised a single grey swatch — the
+                                   map and its own key disagreed. The type is
+                                   read in the popup, where there is room for a
+                                   sentence; on the map an event is an event. */
+                                'circle-color': MARK.conflict,
                                 'circle-radius': [
                                     'interpolate', ['linear'],
                                     ['coalesce', ['get', 'fatalities'], 0],
@@ -1612,7 +2141,7 @@ const MapContainer = ({
                                 ],
                                 'circle-opacity': 0.75,
                                 'circle-stroke-width': 1,
-                                'circle-stroke-color': 'var(--ink-3)'
+                                'circle-stroke-color': '#101010'
                             }}
                         />
                     </Source>
@@ -1627,17 +2156,17 @@ const MapContainer = ({
                             paint={{
                                 'circle-color': [
                                     'match', ['get', 'category'],
-                                    'cargo', '#22c55e',
-                                    'tanker', '#ef4444',
-                                    'passenger', '#3b82f6',
-                                    'fishing', '#f59e0b',
-                                    'tug', '#ea580c',
-                                    'pleasure', '#a855f7',
-                                    '#94a3b8'
+                                    'cargo', MARK.vesselCargo,
+                                    'tanker', MARK.vesselTanker,
+                                    'passenger', MARK.vesselPassenger,
+                                    'fishing', MARK.vesselFishing,
+                                    'tug', MARK.vesselTug,
+                                    'pleasure', MARK.vesselPleasure,
+                                    MARK.vesselOther
                                 ],
                                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 2, 5, 2.8, 8, 4.2],
                                 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.58, 6, 0.78, 10, 0.88],
-                                'circle-stroke-color': 'rgba(255,255,255,0.38)',
+                                'circle-stroke-color': '#101010',
                                 'circle-stroke-width': 0.6
                             }}
                         />
@@ -1648,57 +2177,79 @@ const MapContainer = ({
                             layout={{
                                 'text-field': ['coalesce', ['get', 'name'], ''],
                                 'text-size': 10,
-                                'text-font': ['Open Sans Regular'],
+                                'text-font': ['Noto Sans Regular'],
                                 'text-offset': [0, 1.2],
                                 'text-anchor': 'top',
                                 'text-allow-overlap': false,
                                 'text-optional': true,
                             }}
                             paint={{
-                                'text-color': '#e2e8f0',
-                                'text-halo-color': 'rgba(0,0,0,0.75)',
+                                'text-color': labelInk,
+                                'text-halo-color': labelHalo,
                                 'text-halo-width': 1,
                             }}
                         />
                     </Source>
                 )}
 
-                {/* Submarine Telecom Cables Layer */}
+                {/* Submarine Telecom Cables Layer.
+                    No blurred under-layer: a cable is a line, and a line has
+                    one weight. The glow was a HUD flourish that also made the
+                    route read as a boundary rather than a route.
+
+                    The cables now wear their OWN mark — the dark navy a chart
+                    draws a cable in — instead of the same mid-blue as the
+                    Shanghai → Singapore corridor. Ten blue lines that shared a
+                    colour with everything else blue, and appeared in no plate
+                    at all, are why "what are the blue lines?" had no answer.
+
+                    The casing under the cable is the ground's own ink, so the
+                    navy core stays readable on the dark and satellite grounds
+                    as well as on the paper one. It is a halo, not a second
+                    colour of the mark: the key shows the navy, the map draws
+                    the navy. */}
                 {activeLayers.includes('cables') && (
                     <Source id="cables-data" type="geojson" data={SUBMARINE_CABLES_GEOJSON}>
                         <Layer
-                            id="cables-lines-glow"
+                            id="cables-casing"
                             type="line"
+                            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                             paint={{
-                                'line-color': '#06b6d4',
-                                'line-width': 4,
-                                'line-opacity': 0.28,
-                                'line-blur': 2
+                                'line-color': basemapInk,
+                                'line-width': 3.4,
+                                'line-opacity': 0.35
                             }}
                         />
                         <Layer
                             id="cables-lines"
                             type="line"
+                            layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                             paint={{
-                                'line-color': '#22d3ee',
+                                'line-color': MARK.cable,
                                 'line-width': 1.6,
-                                'line-opacity': 0.88
+                                'line-opacity': 0.95
                             }}
                         />
+                        {/* The cable names used to wait for zoom 5, and the
+                            Southeast Asia view sits at 4.4 — so the one thing
+                            that would have told the reader what the blue
+                            lines were was switched off. The names are drawn
+                            from zoom 3 and MapLibre drops the ones that would
+                            collide. */}
                         <Layer
                             id="cables-labels"
                             type="symbol"
-                            minzoom={5}
+                            minzoom={3}
                             layout={{
                                 'text-field': ['get', 'name'],
                                 'text-size': 10,
-                                'text-font': ['Open Sans Regular'],
+                                'text-font': ['Noto Sans Regular'],
                                 'symbol-placement': 'line',
                                 'text-offset': [0, 1]
                             }}
                             paint={{
-                                'text-color': '#a5f3fc',
-                                'text-halo-color': 'rgba(0,0,0,0.85)',
+                                'text-color': labelInk,
+                                'text-halo-color': labelHalo,
                                 'text-halo-width': 1.2
                             }}
                         />
@@ -1714,7 +2265,7 @@ const MapContainer = ({
                             paint={{
                                 'circle-color': ['get', 'color'],
                                 'circle-radius': 5.5,
-                                'circle-stroke-color': '#ffffff',
+                                'circle-stroke-color': '#101010',
                                 'circle-stroke-width': 1.2,
                                 'circle-opacity': 0.9
                             }}
@@ -1726,13 +2277,13 @@ const MapContainer = ({
                             layout={{
                                 'text-field': ['get', 'name'],
                                 'text-size': 10,
-                                'text-font': ['Open Sans Regular'],
+                                'text-font': ['Noto Sans Regular'],
                                 'text-offset': [0, 1.2],
                                 'text-anchor': 'top'
                             }}
                             paint={{
-                                'text-color': '#e0f2fe',
-                                'text-halo-color': 'rgba(0,0,0,0.85)',
+                                'text-color': labelInk,
+                                'text-halo-color': labelHalo,
                                 'text-halo-width': 1.2
                             }}
                         />
@@ -1759,13 +2310,13 @@ const MapContainer = ({
                             layout={{
                                 'text-field': ['coalesce', ['get', 'rangeKm'], ''],
                                 'text-size': 9,
-                                'text-font': ['Open Sans Regular'],
+                                'text-font': ['Noto Sans Regular'],
                                 'symbol-placement': 'line',
                                 'text-offset': [0, -0.8]
                             }}
                             paint={{
-                                'text-color': '#fca5a5',
-                                'text-halo-color': 'rgba(0,0,0,0.9)',
+                                'text-color': labelSeverity,
+                                'text-halo-color': labelHalo,
                                 'text-halo-width': 1.2
                             }}
                         />
@@ -1776,7 +2327,7 @@ const MapContainer = ({
                             paint={{
                                 'circle-color': ['get', 'color'],
                                 'circle-radius': 6,
-                                'circle-stroke-color': '#ffffff',
+                                'circle-stroke-color': '#101010',
                                 'circle-stroke-width': 1.5
                             }}
                         />
@@ -1790,9 +2341,9 @@ const MapContainer = ({
                             id="military-flights-icons"
                             type="circle"
                             paint={{
-                                'circle-color': '#f59e0b',
+                                'circle-color': MARK.military,
                                 'circle-radius': 5,
-                                'circle-stroke-color': '#ffffff',
+                                'circle-stroke-color': '#101010',
                                 'circle-stroke-width': 1.4,
                                 'circle-opacity': 0.95
                             }}
@@ -1803,13 +2354,13 @@ const MapContainer = ({
                             layout={{
                                 'text-field': ['concat', ['get', 'callsign'], ' [MIL]'],
                                 'text-size': 10,
-                                'text-font': ['Open Sans Regular'],
+                                'text-font': ['Noto Sans Regular'],
                                 'text-offset': [0, 1.2],
                                 'text-anchor': 'top'
                             }}
                             paint={{
-                                'text-color': '#fcd34d',
-                                'text-halo-color': 'rgba(0,0,0,0.85)',
+                                'text-color': labelMilitary,
+                                'text-halo-color': labelHalo,
                                 'text-halo-width': 1.2
                             }}
                         />
@@ -1824,7 +2375,7 @@ const MapContainer = ({
                             type="fill"
                             filter={['==', ['get', 'kind'], 'blackout-polygon']}
                             paint={{
-                                'fill-color': '#030712',
+                                'fill-color': '#101010',
                                 'fill-opacity': 0.62
                             }}
                         />
@@ -1833,21 +2384,10 @@ const MapContainer = ({
                             type="line"
                             filter={['==', ['get', 'kind'], 'blackout-polygon']}
                             paint={{
-                                'line-color': '#ef4444',
+                                'line-color': '#a72144',
                                 'line-width': 1.6,
                                 'line-opacity': 0.85,
                                 'line-dasharray': [3, 2]
-                            }}
-                        />
-                        <Layer
-                            id="blackout-center-glow"
-                            type="circle"
-                            filter={['==', ['get', 'kind'], 'blackout-center']}
-                            paint={{
-                                'circle-color': '#ef4444',
-                                'circle-radius': 14,
-                                'circle-opacity': 0.22,
-                                'circle-blur': 0.6
                             }}
                         />
                         <Layer
@@ -1855,9 +2395,9 @@ const MapContainer = ({
                             type="circle"
                             filter={['==', ['get', 'kind'], 'blackout-center']}
                             paint={{
-                                'circle-color': '#991b1b',
+                                'circle-color': '#a72144',
                                 'circle-radius': 6.5,
-                                'circle-stroke-color': '#fca5a5',
+                                'circle-stroke-color': '#a72144',
                                 'circle-stroke-width': 1.2
                             }}
                         />
@@ -1868,14 +2408,14 @@ const MapContainer = ({
                             layout={{
                                 'text-field': ['get', 'lossBadge'],
                                 'text-size': 10,
-                                'text-font': ['Open Sans Bold'],
+                                'text-font': ['Noto Sans Bold'],
                                 'text-offset': [0, 1.4],
                                 'text-anchor': 'top',
                                 'text-allow-overlap': true
                             }}
                             paint={{
-                                'text-color': '#fca5a5',
-                                'text-halo-color': 'rgba(0,0,0,0.9)',
+                                'text-color': labelSeverity,
+                                'text-halo-color': labelHalo,
                                 'text-halo-width': 1.2
                             }}
                         />
@@ -1888,17 +2428,6 @@ const MapContainer = ({
                         {/* Trajectory Vectors (Missile & UAV Corridors) */}
                         <Source id="kinetic-trajectories-data" type="geojson" data={kineticTrajectoriesGeoJson}>
                             <Layer
-                                id="kinetic-trajectories-glow"
-                                type="line"
-                                filter={['==', ['get', 'kind'], 'kinetic-trajectory']}
-                                paint={{
-                                    'line-color': ['get', 'color'],
-                                    'line-width': 4.5,
-                                    'line-opacity': 0.25,
-                                    'line-blur': 1.2
-                                }}
-                            />
-                            <Layer
                                 id="kinetic-trajectories-line"
                                 type="line"
                                 filter={['==', ['get', 'kind'], 'kinetic-trajectory']}
@@ -1910,24 +2439,13 @@ const MapContainer = ({
                                 }}
                             />
                             <Layer
-                                id="kinetic-targets-glow"
-                                type="circle"
-                                filter={['==', ['get', 'kind'], 'kinetic-target']}
-                                paint={{
-                                    'circle-color': ['get', 'color'],
-                                    'circle-radius': 8,
-                                    'circle-opacity': 0.35,
-                                    'circle-blur': 0.5
-                                }}
-                            />
-                            <Layer
                                 id="kinetic-targets-core"
                                 type="circle"
                                 filter={['==', ['get', 'kind'], 'kinetic-target']}
                                 paint={{
                                     'circle-color': ['get', 'color'],
                                     'circle-radius': 3.5,
-                                    'circle-stroke-color': '#ffffff',
+                                    'circle-stroke-color': '#f7f5ef',
                                     'circle-stroke-width': 1.2
                                 }}
                             />
@@ -1939,13 +2457,13 @@ const MapContainer = ({
                                 layout={{
                                     'text-field': ['get', 'name'],
                                     'text-size': 9,
-                                    'text-font': ['Open Sans Regular'],
+                                    'text-font': ['Noto Sans Regular'],
                                     'symbol-placement': 'line',
                                     'text-offset': [0, -0.8]
                                 }}
                                 paint={{
-                                    'text-color': '#fecaca',
-                                    'text-halo-color': 'rgba(0,0,0,0.85)',
+                                    'text-color': labelSeverity,
+                                    'text-halo-color': labelHalo,
                                     'text-halo-width': 1.2
                                 }}
                             />
@@ -1970,7 +2488,7 @@ const MapContainer = ({
                                 paint={{
                                     'circle-color': ['get', 'color'],
                                     'circle-radius': 4.5,
-                                    'circle-stroke-color': '#ffffff',
+                                    'circle-stroke-color': '#f7f5ef',
                                     'circle-stroke-width': 1.2,
                                     'circle-opacity': 0.95
                                 }}
@@ -1983,13 +2501,13 @@ const MapContainer = ({
                                 layout={{
                                     'text-field': ['get', 'name'],
                                     'text-size': 10,
-                                    'text-font': ['Open Sans Bold'],
+                                    'text-font': ['Noto Sans Bold'],
                                     'text-offset': [0, 1.2],
                                     'text-anchor': 'top'
                                 }}
                                 paint={{
-                                    'text-color': '#ffffff',
-                                    'text-halo-color': 'rgba(0,0,0,0.9)',
+                                    'text-color': labelInk,
+                                    'text-halo-color': labelHalo,
                                     'text-halo-width': 1.4
                                 }}
                             />
@@ -2017,12 +2535,12 @@ const MapContainer = ({
                                 if (layerId === 'blackout-center-core' || layerId === 'blackout-zones-fill') {
                                     return (
                                         <div className="traffic-tooltip-content">
-                                            <div className="traffic-tooltip-header" style={{ color: '#ef4444' }}>
+                                            <div className="traffic-tooltip-header" style={{ color: '#a72144' }}>
                                                 {p.name || 'Grid Blackout Zone'}
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Nightlight Loss</span>
-                                                <span style={{ color: '#ef4444', fontWeight: 700 }}>{p.lossPercent ? `-${p.lossPercent}% COLLAPSE` : (p.lossBadge || 'SEVERE')}</span>
+                                                <span style={{ color: '#a72144', fontWeight: 700 }}>{p.lossPercent ? `-${p.lossPercent}% COLLAPSE` : (p.lossBadge || 'SEVERE')}</span>
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Grid Status</span>
@@ -2036,19 +2554,19 @@ const MapContainer = ({
                                             )}
                                             {p.cause && (
                                                 <div className="traffic-tooltip-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
-                                                    <span style={{ color: '#94a3b8' }}>Cause:</span>
-                                                    <span style={{ fontSize: '0.52rem', lineHeight: 1.25 }}>{p.cause}</span>
+                                                    <span style={{ color: '#6b665e' }}>Cause:</span>
+                                                    <span style={{ fontSize: 'var(--type-micro)', lineHeight: 1.25 }}>{p.cause}</span>
                                                 </div>
                                             )}
                                             {p.civilianImpact && (
                                                 <div className="traffic-tooltip-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
-                                                    <span style={{ color: '#94a3b8' }}>Impact:</span>
-                                                    <span style={{ fontSize: '0.52rem', lineHeight: 1.25, color: '#fca5a5' }}>{p.civilianImpact}</span>
+                                                    <span style={{ color: '#6b665e' }}>Impact:</span>
+                                                    <span style={{ fontSize: 'var(--type-micro)', lineHeight: 1.25, color: '#a72144' }}>{p.civilianImpact}</span>
                                                 </div>
                                             )}
                                             <div className="traffic-tooltip-row">
                                                 <span>Sensor</span>
-                                                <span style={{ color: '#38bdf8' }}>{p.sensor || 'VIIRS Day/Night Band'}</span>
+                                                <span style={{ color: '#006eb8' }}>{p.sensor || 'VIIRS Day/Night Band'}</span>
                                             </div>
                                         </div>
                                     );
@@ -2056,7 +2574,7 @@ const MapContainer = ({
                                 if (layerId === 'kinetic-trajectories-line' || layerId === 'kinetic-targets-core') {
                                     return (
                                         <div className="traffic-tooltip-content">
-                                            <div className="traffic-tooltip-header" style={{ color: '#ef4444' }}>
+                                            <div className="traffic-tooltip-header" style={{ color: '#a72144' }}>
                                                 {p.name || 'Kinetic Strike Corridor'}
                                             </div>
                                             <div className="traffic-tooltip-row">
@@ -2065,11 +2583,11 @@ const MapContainer = ({
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Target</span>
-                                                <span style={{ color: '#f87171' }}>{p.target || 'Monitored'}</span>
+                                                <span style={{ color: '#a72144' }}>{p.target || 'Monitored'}</span>
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Status</span>
-                                                <span style={{ color: '#ef4444', fontWeight: 600 }}>Active Kinetic Vector</span>
+                                                <span style={{ color: '#a72144', fontWeight: 600 }}>Active Kinetic Vector</span>
                                             </div>
                                         </div>
                                     );
@@ -2077,24 +2595,24 @@ const MapContainer = ({
                                 if (layerId === 'kinetic-pulses-centers') {
                                     return (
                                         <div className="traffic-tooltip-content">
-                                            <div className="traffic-tooltip-header" style={{ color: '#f97316' }}>
+                                            <div className="traffic-tooltip-header" style={{ color: '#f37420' }}>
                                                 {p.name || 'Kinetic Engagement Centroid'}
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Activity Type</span>
-                                                <span style={{ color: '#fca5a5' }}>{p.type || 'Strike & Air Defense'}</span>
+                                                <span style={{ color: '#a72144' }}>{p.type || 'Strike & Air Defense'}</span>
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Status</span>
-                                                <span style={{ color: '#ef4444' }}>Expanding Threat Radar</span>
+                                                <span style={{ color: '#a72144' }}>Expanding Threat Radar</span>
                                             </div>
                                         </div>
                                     );
                                 }
-                                if (layerId === 'cables-lines') {
+                                if (layerId.startsWith('cables')) {
                                     return (
                                         <div className="traffic-tooltip-content">
-                                            <div className="traffic-tooltip-header" style={{ color: '#22d3ee' }}>
+                                            <div className="traffic-tooltip-header" style={{ color: MARK.cable }}>
                                                 {p.name || 'Undersea Fiber Cable'}
                                             </div>
                                             <div className="traffic-tooltip-row">
@@ -2107,21 +2625,165 @@ const MapContainer = ({
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Risk Zone</span>
-                                                <span style={{ color: '#f87171' }}>{p.chokepointRisk || 'Monitored'}</span>
+                                                <span style={{ color: '#a72144' }}>{p.chokepointRisk || 'Monitored'}</span>
                                             </div>
                                             {p.landingPoints && (
                                                 <div className="traffic-tooltip-row">
                                                     <span>Landings</span>
-                                                    <span style={{ fontSize: '0.45rem' }}>{p.landingPoints}</span>
+                                                    <span style={{ fontSize: 'var(--type-micro)' }}>{p.landingPoints}</span>
                                                 </div>
                                             )}
+                                        </div>
+                                    );
+                                }
+                                if (layerId.startsWith('typhoon')) {
+                                    const quadrant = p.radiiKm
+                                        ? ['NE', 'SE', 'SW', 'NW']
+                                            .filter((q) => Number.isFinite(p.radiiKm[q]))
+                                            .map((q) => `${q} ${p.radiiKm[q]} km`)
+                                            .join(' · ')
+                                        : '—';
+                                    const isArea = p.kind === 'galeArea' || p.kind === 'stormArea';
+                                    const isTrack = String(p.kind || '').startsWith('track');
+                                    return (
+                                        <div className="traffic-tooltip-content">
+                                            <div className="traffic-tooltip-header" style={{ color: MARK.storm }}>
+                                                {p.name ? `${p.name} · ${p.categoryEn || p.category || 'TC'}` : 'Tropical cyclone'}
+                                            </div>
+                                            {isArea && (
+                                                <>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Area</span>
+                                                        {/* The Japanese JMA term is not repeated here: the
+                                                            reader needs to know the radius is the analyst's,
+                                                            not the script it was written in. */}
+                                                        <span>{p.kind === 'galeArea' ? 'Gale radius' : 'Storm radius'}</span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Quadrants</span>
+                                                        <span>{quadrant}</span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Source</span>
+                                                        <span>JMA analyst radii</span>
+                                                    </div>
+                                                </>
+                                            )}
+                                            {!isArea && !isTrack && (
+                                                <>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Max wind</span>
+                                                        <span>{p.maxWindKt ? `${p.maxWindKt} kt · ${p.maxWindMs} m/s` : '—'}</span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Gust</span>
+                                                        <span>{p.gustKt ? `${p.gustKt} kt · ${p.gustMs} m/s` : '—'}</span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Pressure</span>
+                                                        <span>{p.pressureHpa ? `${p.pressureHpa} hPa` : '—'}</span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Movement</span>
+                                                        <span>{p.movement || '—'}</span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Position</span>
+                                                        <span>{p.locationEn || p.location || '—'}</span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Intensity</span>
+                                                        <span>{p.intensityEn || p.intensity || '—'}</span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Issued</span>
+                                                        <span>{p.validAt || p.observedAt || '—'}</span>
+                                                    </div>
+                                                </>
+                                            )}
+                                            {isTrack && (
+                                                <>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Track</span>
+                                                        <span>
+                                                            {p.forecast
+                                                                ? 'Forecast centres — dashed'
+                                                                : 'Observed centres — solid'}
+                                                        </span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Observed</span>
+                                                        <span>{p.pastPoints ?? 0} centres</span>
+                                                    </div>
+                                                    <div className="traffic-tooltip-row">
+                                                        <span>Forecast</span>
+                                                        <span>{p.forecastPoints ?? 0} centres</span>
+                                                    </div>
+                                                </>
+                                            )}
+                                            <div className="traffic-tooltip-row">
+                                                <span>Source</span>
+                                                <span data-claim="cyclone-provenance">JMA analysis — not a raw satellite retrieval</span>
+                                            </div>
+                                        </div>
+                                    );
+                                }
+                                if (layerId.startsWith('wind-barbs')) {
+                                    const fromDeg = Number(p.fromDeg);
+                                    const kt = Number(p.speedKt);
+                                    const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+                                    const bearing = Number.isFinite(fromDeg)
+                                        ? COMPASS[Math.round(((fromDeg % 360) + 360) % 360 / 22.5) % 16]
+                                        : '—';
+                                    const toward = Number.isFinite(fromDeg)
+                                        ? COMPASS[Math.round((((fromDeg + 180) % 360) + 360) % 360 / 22.5) % 16]
+                                        : '—';
+                                    return (
+                                        <div className="traffic-tooltip-content">
+                                            <div className="traffic-tooltip-header">
+                                                Wind {Number.isFinite(kt) ? `${kt} kt` : '—'}
+                                            </div>
+                                            <div className="traffic-tooltip-row">
+                                                <span>From</span>
+                                                <span>{bearing}</span>
+                                            </div>
+                                            <div className="traffic-tooltip-row">
+                                                <span>Pushing toward</span>
+                                                <span>{toward}</span>
+                                            </div>
+                                            <div className="traffic-tooltip-row">
+                                                {/* The glyph and the numbers have to
+                                                    agree: the staff points at
+                                                    where the wind comes FROM,
+                                                    the way a chart barb does,
+                                                    so the reader who is looking
+                                                    at both is looking at the
+                                                    same fact twice. */}
+                                                <span>Barb</span>
+                                                <span data-claim="wind-convention">points into the wind — from {bearing}</span>
+                                            </div>
+                                            <div className="traffic-tooltip-row">
+                                                <span>Speed</span>
+                                                <span>{Number.isFinite(p.speedKmh) ? `${p.speedKmh} km/h` : '—'}</span>
+                                            </div>
+                                            <div className="traffic-tooltip-row">
+                                                <span>Feathers</span>
+                                                <span>
+                                                    {p.barbsFull || 0} full · {p.barbsHalf || 0} half
+                                                    <span> (1 full = 10 kt)</span>
+                                                </span>
+                                            </div>
+                                            <div className="traffic-tooltip-row">
+                                                <span>Source</span>
+                                                <span data-claim="wind-model">Open-Meteo model — not an observation</span>
+                                            </div>
                                         </div>
                                     );
                                 }
                                 if (layerId === 'dams-points') {
                                     return (
                                         <div className="traffic-tooltip-content">
-                                            <div className="traffic-tooltip-header" style={{ color: '#38bdf8' }}>
+                                            <div className="traffic-tooltip-header" style={{ color: '#006eb8' }}>
                                                 {p.name || 'Strategic Dam'}
                                             </div>
                                             <div className="traffic-tooltip-row">
@@ -2138,8 +2800,8 @@ const MapContainer = ({
                                             </div>
                                             {p.geopoliticalImpact && (
                                                 <div className="traffic-tooltip-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
-                                                    <span style={{ color: '#94a3b8' }}>Geopolitical Impact:</span>
-                                                    <span style={{ fontSize: '0.48rem', color: '#e2e8f0' }}>{p.geopoliticalImpact}</span>
+                                                    <span style={{ color: '#6b665e' }}>Geopolitical Impact:</span>
+                                                    <span style={{ fontSize: 'var(--type-micro)', color: '#d9d5c9' }}>{p.geopoliticalImpact}</span>
                                                 </div>
                                             )}
                                         </div>
@@ -2148,7 +2810,7 @@ const MapContainer = ({
                                 if (layerId === 'range-rings-lines') {
                                     return (
                                         <div className="traffic-tooltip-content">
-                                            <div className="traffic-tooltip-header" style={{ color: '#f87171' }}>
+                                            <div className="traffic-tooltip-header" style={{ color: '#a72144' }}>
                                                 Strike Range Envelope
                                             </div>
                                             <div className="traffic-tooltip-row">
@@ -2157,7 +2819,7 @@ const MapContainer = ({
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Radius</span>
-                                                <span style={{ color: '#fca5a5', fontWeight: 700 }}>{p.rangeKm || '—'}</span>
+                                                <span style={{ color: '#a72144', fontWeight: 700 }}>{p.rangeKm || '—'}</span>
                                             </div>
                                         </div>
                                     );
@@ -2165,7 +2827,7 @@ const MapContainer = ({
                                 if (layerId === 'strike-origins-points') {
                                     return (
                                         <div className="traffic-tooltip-content">
-                                            <div className="traffic-tooltip-header" style={{ color: '#ef4444' }}>
+                                            <div className="traffic-tooltip-header" style={{ color: '#a72144' }}>
                                                 {p.name || 'Strike Launch Origin'}
                                             </div>
                                             <div className="traffic-tooltip-row">
@@ -2174,7 +2836,7 @@ const MapContainer = ({
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Max Envelope</span>
-                                                <span style={{ color: '#fca5a5', fontWeight: 700 }}>{p.maxRangeKm ? `${p.maxRangeKm} km` : '—'}</span>
+                                                <span style={{ color: '#a72144', fontWeight: 700 }}>{p.maxRangeKm ? `${p.maxRangeKm} km` : '—'}</span>
                                             </div>
                                         </div>
                                     );
@@ -2346,11 +3008,11 @@ const MapContainer = ({
                     );
                 })()}
 
-                {activeLayers.includes('conflicts') && renderSpatialAura(crisesData, 'conflicts', '#ef4444', 16)}
+                {activeLayers.includes('conflicts') && renderSpatialAura(crisesData, 'conflicts', '#a72144', 16)}
                 {activeLayers.includes('disasters') && renderSpatialAura(disastersData, 'disasters', '#f59e0b', 14)}
-                {activeLayers.includes('weather') && renderSpatialAura(weatherData, 'weather', '#38bdf8', 18)}
+                {activeLayers.includes('weather') && renderSpatialAura(weatherData, 'weather', '#006eb8', 18)}
                 {activeLayers.includes('economy') && renderSpatialAura(economyData, 'economy', '#FFC400', 12)}
-                {activeLayers.includes('aqi') && renderSpatialAura(aqiData, 'aqi', '#10b981', 15)}
+                {activeLayers.includes('aqi') && renderSpatialAura(aqiData, 'aqi', '#1a7444', 15, { featureColor: true })}
 
                 {activeLayers.includes('disasters') && renderMarkers(disastersData, 'marker-disaster')}
                 {activeLayers.includes('conflicts') && renderMarkers(crisesData, 'marker-conflict')}
@@ -2377,9 +3039,9 @@ const MapContainer = ({
                                 style={{
                                     width: 14,
                                     height: 14,
-                                    background: f.properties.color || '#38bdf8',
+                                    background: f.properties.color || '#006eb8',
                                     border: '1.5px solid var(--ink)',
-                                    boxShadow: `0 0 12px ${f.properties.color || '#38bdf8'}cc`,
+                                    boxShadow: `0 0 12px ${f.properties.color || '#006eb8'}cc`,
                                     cursor: 'pointer',
                                     transition: 'transform 0.15s'
                                 }}
@@ -2399,38 +3061,45 @@ const MapContainer = ({
                             key={b.properties.id}
                             longitude={lng}
                             latitude={lat}
-                            anchor="center"
+                            offset={markerOffsets[b.properties.id]}
                             onClick={(event) => {
                                 event.originalEvent.stopPropagation();
                                 onRegionDotClick?.({ ...b.properties, longitude: lng, latitude: lat });
                             }}
                         >
                             <div
+                                ref={(el) => { borderTagRefs.current[b.properties.id] = el; }}
                                 style={{
                                     display: 'flex', alignItems: 'center', gap: '6px',
                                     // House style is square: radius 0 on anything that is not a
-                                    // true circle, and no outer glow — the 1.5px coloured border
-                                    // already separates the pill from the basemap.
-                                    padding: '4px 8px', borderRadius: 0,
-                                    background: 'rgba(12, 16, 26, 0.92)',
-                                    border: `1.5px solid ${b.properties.color}`,
+                                    // true circle, and no outer glow — the coloured rule
+                                    // already separates the chip from the basemap.
+                                    padding: '3px 7px', borderRadius: 0,
+                                    background: 'rgba(247, 245, 239, 0.94)',
+                                    borderLeft: `3px solid ${b.properties.color}`,
+                                    borderTop: '1px solid rgba(16, 16, 16, 0.14)',
+                                    borderRight: '1px solid rgba(16, 16, 16, 0.14)',
+                                    borderBottom: '1px solid rgba(16, 16, 16, 0.14)',
                                     cursor: 'pointer', transition: 'transform 0.2s ease'
                                 }}
                                 // Middle dot, not a hyphen: name and risk level are two separate
                                 // facts, not a compound. The en dash inside the name
                                 // (Thailand–Myanmar) already means "between".
-                                title={`${b.properties.name} · ${b.properties.riskLevel} RISK`}
+                                title={`${b.properties.name} · undated, unverified reference: ${b.properties.riskLevel}`}
                                 onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.2)'; }}
                                 onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
                             >
                                 <div style={{
-                                    width: 8, height: 8, borderRadius: '50%',
-                                    background: b.properties.color,
-                                    boxShadow: `0 0 8px ${b.properties.color}`
+                                    width: 7, height: 7, borderRadius: 0,
+                                    background: b.properties.color
                                 }} />
                                 {/* 0.5rem rendered at 8px on a phone — these are the primary
                                     labels of the default view, so they get a floor in px. */}
-                                <span style={{ fontSize: '11px', fontWeight: 700, color: '#fff', letterSpacing: '0.5px' }}>
+                                <span style={{
+                                    fontSize: 'var(--type-micro)', fontWeight: 600, color: 'var(--ink)',
+                                    fontFamily: 'var(--font-display)', letterSpacing: '0.06em',
+                                    whiteSpace: 'nowrap'
+                                }}>
                                     {b.properties.shortName}
                                 </span>
                             </div>
@@ -2442,121 +3111,327 @@ const MapContainer = ({
             <div className="map-vignette" aria-hidden="true" />
             <div className="map-grid-overlay" aria-hidden="true" />
 
-            <div className="map-coord-readout" aria-live="polite">
-                <span className="map-coord-readout__label">Cursor position</span>
-                {cursorCoords
-                    ? `${formatCoord(cursorCoords.lat, 'lat')}  ${formatCoord(cursorCoords.lng, 'lng')}`
-                    : 'Move cursor over map'}
-            </div>
-
-            {/* Tile-health badge — only renders when one or more raster sources have failed.
-                Worst-case visibility per Dr Non / §12 (Stoic transparency). */}
-            {failedSources.size > 0 && (
-                <div
-                    className="map-layer-warning"
-                    title="Some map layers could not be loaded"
-                >
-                    <AlertTriangle size={11} />
-                    <span>{failedSources.size} layer{failedSources.size === 1 ? '' : 's'} unavailable</span>
+            {/* Cursor readout — an instrument line, not a developer panel. It
+                appears only when there is a coordinate to report; the old
+                "Move cursor over map" placeholder was instructional copy
+                shipped into production. */}
+            {cursorCoords && (
+                <div className="map-coord-readout" aria-live="polite">
+                    <span className="map-coord-readout__label">Cursor</span>
+                    <span className="map-coord-readout__value">
+                        {formatCoord(cursorCoords.lat, 'lat')}  {formatCoord(cursorCoords.lng, 'lng')}
+                    </span>
                 </div>
             )}
 
-            <div
-                className="map-legend map-legend--traffic"
-                style={{
-                    visibility: legendVisible ? 'visible' : 'hidden',
-                    pointerEvents: legendVisible ? 'auto' : 'none'
-                }}
-                aria-live="polite"
-                aria-hidden={!legendVisible}
-            >
-                {/* "SOURCES", not "LIVE TRAFFIC" — an item below may read "3d old". */}
-                <div className="map-legend-title">SOURCES</div>
-                <div
-                    className="map-legend-item"
-                    style={{ visibility: flightsLayerActive ? 'visible' : 'hidden' }}
-                >
-                    <span className="map-legend-line" style={{ background: '#facc15' }} />
-                    <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: '14ch', display: 'inline-block' }}>
-                        {visibleFlightCount > 0
-                            ? `${formatTrafficLegend({ rendered: visibleFlightCount, total: flightsGlobalTotal, capped: flightsCapped }) || visibleFlightCount.toLocaleString()} · ${flightSourceLabel}`
-                            : globalFlightCount > 0
-                                ? `${globalFlightCount.toLocaleString()} global · ${flightSourceLabel}`
-                                : '… aircraft · ADS-B'}
-                    </span>
-                </div>
-                <div
-                    className="map-legend-item"
-                    style={{ visibility: vesselsLayerActive ? 'visible' : 'hidden' }}
-                >
-                    <span
-                        className="map-legend-line"
-                        style={{ background: globalVesselCount > 0 ? '#22c55e' : 'rgba(245,158,11,0.35)' }}
-                    />
-                    <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: '14ch', display: 'inline-block' }}>
-                        {visibleVesselCount > 0
-                            ? `${formatTrafficLegend({ rendered: visibleVesselCount, total: vesselsGlobalTotal, capped: vesselsCapped }) || visibleVesselCount.toLocaleString()} · ${vesselSourceLabel}`
-                            : vesselsResource.isLoading
-                                ? 'Loading ships…'
-                                : globalVesselCount > 0
-                                    ? `${globalVesselCount.toLocaleString()} global · ${vesselSourceLabel}`
-                                    : vesselsNeedKey ? 'AIS key required' : 'Awaiting AIS feed…'}
-                    </span>
-                </div>
-                {axiomOverwatchActive && vesselsLayerActive && (
-                    <div className="map-legend-item map-legend-item--attribution">
-                        <span>Ships via Axiom Overwatch · CC-BY 4.0</span>
+            {/* Honest failure surfaces. A layer that could not load, or a map
+                that never reached `load`, has to say so — an empty theatre
+                must never read as an empty world. */}
+            <div className="map-status-stack">
+                {mapLoadStalled && (
+                    <div
+                        className="map-stall-notice"
+                        role="status"
+                        title="The basemap is painted, but the data layers could not be initialised."
+                    >
+                        <AlertTriangle size={11} />
+                        <span>Data layers unavailable</span>
                     </div>
                 )}
-                {activeLayers.includes('firms') && (
-                    <div className="map-legend-item">
-                        <span className="map-legend-line" style={{ background: firmsLive ? '#ff3b30' : 'rgba(245,158,11,0.35)' }} />
-                        <span style={{ fontVariantNumeric: 'tabular-nums' }}>{firmsSourceLabel}</span>
-                    </div>
-                )}
-                {activeLayers.includes('conflicts') && (
-                    <div className="map-legend-item">
-                        <span className="map-legend-line" style={{ background: acledLive ? '#f97316' : 'var(--red)' }} />
-                        <span style={{ fontVariantNumeric: 'tabular-nums', color: acledLive ? undefined : 'var(--red)' }}>{acledSourceLabel}</span>
+                {failedSources.size + rejectedLayers.size > 0 && (
+                    <div
+                        className="map-layer-warning"
+                        title={[
+                            ...Array.from(failedSources).map((id) => `source ${id} failed to load`),
+                            ...Array.from(rejectedLayers).map((id) => `layer ${id} was rejected by the style validator`),
+                        ].join('\n')}
+                    >
+                        <AlertTriangle size={11} />
+                        <span>
+                            {failedSources.size + rejectedLayers.size} layer
+                            {failedSources.size + rejectedLayers.size === 1 ? '' : 's'} not drawn
+                        </span>
                     </div>
                 )}
             </div>
 
-            <div
-                className="map-legend map-legend--strategic"
-                style={{
-                    visibility: showStrategicContext ? 'visible' : 'hidden',
-                    pointerEvents: showStrategicContext ? 'auto' : 'none'
-                }}
-                aria-hidden={!showStrategicContext}
-            >
-                <div className="map-legend-title">STRATEGIC CONTEXT</div>
-                <div className="map-legend-item">
-                    <span className="map-legend-line" style={{ background: '#ef4444' }} />
-                    <span>Energy route reference</span>
+            {/* The plate describes what is on the map. When nothing is on the
+                map there is nothing to describe, and a plate that is only
+                HIDDEN is a 196x320 box holding nothing — space with no job.
+                It is rendered when it has something to say. */}
+            {legendVisible && (
+            <div className="map-legend map-legend--traffic">
+                {/* "SOURCES", not "LIVE TRAFFIC" — an item below may read "2h old".
+                    Two voices per row: the reading in the data face, its
+                    provenance in the micro face underneath. The number is the
+                    fact; the qualification is never hidden inside it. */}
+                <div className="map-legend-title">SOURCES</div>
+                {/* The list is the only box in the plate that scrolls, and it is
+                    the box the release check measures for hidden content. */}
+                <div
+                    className="map-legend-list"
+                    ref={plateListRef}
+                    onScroll={measurePlate}
+                    aria-live="polite"
+                >
+                    {flightsLayerActive && (
+                        <div className="map-legend-item">
+                            <LegendKey marks={LEGEND_KEY.aircraft} />
+                            <span className="map-legend-copy">
+                                <span className="map-legend-value">
+                                    {visibleFlightCount > 0
+                                        ? (flightsCapped && flightsGlobalTotal > visibleFlightCount
+                                            ? `${visibleFlightCount.toLocaleString()} of ${flightsGlobalTotal.toLocaleString()} aircraft`
+                                            : `${visibleFlightCount.toLocaleString()} aircraft`)
+                                        : globalFlightCount > 0
+                                            ? `${globalFlightCount.toLocaleString()} aircraft`
+                                            : flightsResource.error
+                                                ? 'Aircraft unavailable'
+                                                : 'No aircraft'}
+                                </span>
+                                <span className="map-legend-meta">
+                                    <LegendClasses marks={LEGEND_KEY.aircraft} />
+                                    <span>
+                                        {bindSeparators(flightSourceLabel)}
+                                        {bindSeparators(flightsCapped && flightsGlobalTotal > visibleFlightCount ? ' · global sample' : '')}
+                                    </span>
+                                </span>
+                            </span>
+                        </div>
+                    )}
+                    {vesselsLayerActive && (
+                        <div className="map-legend-item">
+                            <LegendKey marks={LEGEND_KEY.vessels} />
+                            <span className="map-legend-copy">
+                                <span className="map-legend-value">
+                                    {visibleVesselCount > 0
+                                        ? (vesselsCapped && vesselsGlobalTotal > visibleVesselCount
+                                            ? `${visibleVesselCount.toLocaleString()} of ${vesselsGlobalTotal.toLocaleString()} vessels`
+                                            : `${visibleVesselCount.toLocaleString()} vessels`)
+                                        : vesselsResource.isLoading
+                                            ? 'Loading ships'
+                                            : globalVesselCount > 0
+                                                ? `${globalVesselCount.toLocaleString()} vessels`
+                                                : vesselsResource.error
+                                                    ? 'Vessels unavailable'
+                                                    : vesselsNeedKey ? 'AIS key required' : 'No vessels'}
+                                </span>
+                                <span className="map-legend-meta">
+                                    <LegendClasses marks={LEGEND_KEY.vessels} />
+                                    <span>
+                                        {bindSeparators(vesselSourceLabel)}
+                                        {bindSeparators(axiomOverwatchActive ? ' · CC-BY 4.0' : '')}
+                                        {bindSeparators(vesselsCapped && vesselsGlobalTotal > visibleVesselCount ? ' · global sample' : '')}
+                                    </span>
+                                </span>
+                            </span>
+                        </div>
+                    )}
+                    {activeLayers.includes('firms') && (
+                        <div className="map-legend-item" title={firmsSourceLabel}>
+                            {/* The swatch is the colour the map actually draws. The
+                                faint amber meant "no API key", but the public-file
+                                detections are still painted — in Wada red. The key
+                                and the drawing disagreed; the provenance belongs in
+                                the words underneath. */}
+                            <LegendKey marks={LEGEND_KEY.thermal} />
+                            <span className="map-legend-copy">
+                                <span className="map-legend-value">
+                                    {firmsCount > 0
+                                        ? (firmsMeta?.capped && Number(firmsMeta?.detectedInBox) > firmsCount
+                                            ? `${firmsCount.toLocaleString()} of ${Number(firmsMeta.detectedInBox).toLocaleString()} thermal detections`
+                                            : `${firmsCount.toLocaleString()} thermal detections`)
+                                        : 'No thermal detections'}
+                                </span>
+                                <span className="map-legend-meta">
+                                    <LegendClasses marks={LEGEND_KEY.thermal} />
+                                    {bindSeparators(firmsLive
+                                        ? `VIIRS · ${ageLabel(firmsMeta?.fetchedAt) || 'age unknown'}`
+                                        : firmsMeta?.source
+                                            ? FIRMS_SOURCE_LABELS[firmsMeta.source] || String(firmsMeta.source).replace(/_/g, ' ')
+                                            : 'no FIRMS key — nothing shown')}
+                                </span>
+                            </span>
+                        </div>
+                    )}
+                    {activeLayers.includes('conflicts') && (
+                        <div
+                            className="map-legend-item"
+                            title={acledCount > 0 && !acledLive
+                                ? `Sample events, ${acledDemoRange(acledRaw?.features)}. ACLED is not connected.`
+                                : acledSourceLabel}
+                        >
+                            {/* The swatch is the colour the map actually draws. It used
+                                to be grey when ACLED was unconnected, while the map
+                                painted the sample events in four other colours — the
+                                key and the drawing disagreed. The sample/live
+                                distinction belongs in the words underneath. */}
+                            <LegendKey marks={LEGEND_KEY.conflicts} />
+                            <span className="map-legend-copy">
+                                <span className="map-legend-value">
+                                    {acledLive
+                                        ? `${acledCount}${acledRaw?.truncated ? '+' : ''} events`
+                                        : acledCount > 0
+                                            ? `${acledCount} sample events`
+                                            : 'No events'}
+                                </span>
+                                <span className="map-legend-meta">
+                                    <LegendClasses marks={LEGEND_KEY.conflicts} />
+                                    {bindSeparators(acledLive
+                                        ? `ACLED · since ${acledRaw?.since || '—'}`
+                                        : acledCount > 0
+                                            ? `ACLED not connected · ${acledDemoWindow(acledRaw?.features)}`
+                                            : 'no data')}
+                                </span>
+                            </span>
+                        </div>
+                    )}
+                    {activeLayers.includes('aqi') && (
+                        <div className="map-legend-item">
+                            <span
+                                className="map-legend-line"
+                                style={{ background: worstAqi?.color || MARK.aqiNone }}
+                            />
+                            <span className="map-legend-copy">
+                                <span className="map-legend-value">
+                                    {worstAqi ? `${worstAqi.city} AQI ${worstAqi.aqi}` : 'No AQI reading'}
+                                </span>
+                                <span className="map-legend-meta">
+                                    {bindSeparators(worstAqi ? `${worstAqi.category} · US EPA band` : 'upstream unavailable')}
+                                </span>
+                            </span>
+                        </div>
+                    )}
+                    {activeLayers.includes('wind') && (
+                        <div className="map-legend-item">
+                            <span className="map-legend-line" style={{ background: groundInk(basemapIsDark) }} />
+                            <span className="map-legend-copy">
+                                <span className="map-legend-value">
+                                    {windMeta ? `${windMeta.count} barbs` : 'No wind reading'}
+                                </span>
+                                <span className="map-legend-meta">
+                                    {windMeta ? (
+                                        <>
+                                            {/* The time is its own line, not a wrap. An
+                                                accidental wrap makes the plate look
+                                                broken; a deliberate second line makes
+                                                it look like an instrument. */}
+                                            <span>
+                                                {bindSeparators(windMeta.level || '10 m above ground')}
+                                                {bindSeparators(windMeta.partial ? ' · partial' : '')}
+                                            </span>
+                                            {/* The level is named because the map draws
+                                                the transport field when it has it and
+                                                falls back to the surface field when it
+                                                does not, and a silent swap would be the
+                                                map changing what it is telling you.
+                                                The convention is named because a barb
+                                                is read by its feathers and by which
+                                                way it points, and the reader has to be
+                                                told which way this one points. The
+                                                staff points INTO the wind, the way a
+                                                chart barb does — at where the wind
+                                                comes FROM — and the air, and the haze
+                                                with it, is carried the other way. */}
+                                            <span data-claim="wind-model wind-convention">
+                                                {bindSeparators('Open-Meteo model · staff points into the wind — the haze rides the other way')}
+                                                {bindSeparators(windDrawnIsTransport ? '' : ' · surface fallback')}
+                                            </span>
+                                            <span>
+                                                {bindSeparators('1 feather = 10 kt')}
+                                                {bindSeparators(compactUtc(windMeta.observedAt) ? ` · ${compactUtc(windMeta.observedAt)}` : ' · time unknown')}
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <span>upstream unavailable</span>
+                                    )}
+                                </span>
+                            </span>
+                        </div>
+                    )}
+                    {activeLayers.includes('typhoon') && (
+                        <div className="map-legend-item">
+                            <span
+                                className="map-legend-zone"
+                                style={{ background: wash(MARK.storm, 0.3), borderColor: MARK.storm }}
+                            />
+                            <span className="map-legend-copy">
+                                <span className="map-legend-value">
+                                    {bindSeparators(typhoonMeta?.stormName
+                                        ? `${typhoonMeta.stormName} · ${typhoonMeta.maxWindKt ?? '—'} kt`
+                                        : typhoonResource.error
+                                            ? 'Cyclone bulletin unavailable'
+                                            : 'No tropical cyclone')}
+                                </span>
+                                <span className="map-legend-meta">
+                                    {typhoonMeta?.stormName ? (
+                                        <>
+                                            <span>
+                                                {bindSeparators(`${typhoonMeta.category || 'TC'} · ${typhoonMeta.pressureHpa ?? '—'} hPa`)}
+                                                {bindSeparators(typhoonMeta.observedAt ? ` · ${compactUtc(typhoonMeta.observedAt)}` : '')}
+                                            </span>
+                                            <LegendClasses marks={LEGEND_KEY.storm} />
+                                            <span data-claim="cyclone-provenance">JMA analysis — not a raw satellite retrieval</span>
+                                        </>
+                                    ) : (
+                                        <span>{typhoonMeta?.note || 'JMA bulletin unavailable'}</span>
+                                    )}
+                                </span>
+                            </span>
+                        </div>
+                    )}
+                    {activeLayers.includes('cables') && (
+                        <div className="map-legend-item">
+                            <span className="map-legend-line" style={{ background: MARK.cable }} />
+                            <span className="map-legend-copy">
+                                <span className="map-legend-value">
+                                    {CABLE_COUNT} submarine cables
+                                </span>
+                                <span className="map-legend-meta">
+                                    <LegendClasses marks={LEGEND_KEY.cables} />
+                                    <span data-claim="cables-registry">{bindSeparators('reference registry · not a live feed')}</span>
+                                </span>
+                            </span>
+                        </div>
+                    )}
                 </div>
-                <div className="map-legend-item">
-                    <span className="map-legend-line" style={{ background: '#f59e0b' }} />
-                    <span>Shipping lane reference</span>
-                </div>
-                <div className="map-legend-item">
-                    <span className="map-legend-line" style={{ background: '#38bdf8' }} />
-                    <span>Regional city network</span>
-                </div>
-                <div className="map-legend-title" style={{ marginTop: '6px' }}>REFERENCE ZONES</div>
-                <div className="map-legend-item">
-                    <span className="map-legend-zone" style={{ background: 'rgba(239,68,68,0.3)', borderColor: '#fca5a5' }} />
-                    <span>Persian Gulf focus area</span>
-                </div>
-                <div className="map-legend-item">
-                    <span className="map-legend-zone" style={{ background: 'rgba(245,158,11,0.3)', borderColor: '#fcd34d' }} />
-                    <span>Horn of Africa / Yemen</span>
-                </div>
-                <div className="map-legend-item">
-                    <span className="map-legend-zone" style={{ background: 'rgba(16,185,129,0.3)', borderColor: '#6ee7b7' }} />
-                    <span>ASEAN urban systems</span>
+                {/* The disclosure. It appears only when the list is actually
+                    holding something the reader cannot see, and it names how
+                    much. A rule, not a badge, and not a word of instruction. */}
+                <div className="map-legend-more" hidden={plateBelow === 0} aria-live="off">
+                    <span className="map-legend-more__rule" aria-hidden="true" />
+                    <span>{plateBelow} more below</span>
                 </div>
             </div>
+            )}
+
+            {/* The key for the strategic overlay, rendered WITH the overlay.
+                It used to be hidden in place: present in the DOM at every
+                viewport, invisible, and holding 206-211px of the map's top-left
+                — over the live layers control — for a panel that could
+                never be switched on. A panel that is not there must not be
+                there. */}
+            {showStrategicContext && (
+                <div className="map-legend map-legend--strategic">
+                    <div className="map-legend-title">STRATEGIC CONTEXT</div>
+                    {STRATEGIC_KEY.routes.map((m) => (
+                        <div className="map-legend-item" key={m.mark}>
+                            <span className="map-legend-line" style={{ background: MARK[m.mark] }} />
+                            <span>{m.label}</span>
+                        </div>
+                    ))}
+                    <div className="map-legend-title" style={{ marginTop: '6px' }}>REFERENCE ZONES</div>
+                    {STRATEGIC_KEY.zones.map((m) => (
+                        <div className="map-legend-item" key={m.mark}>
+                            <span
+                                className="map-legend-zone"
+                                style={{ background: wash(MARK[m.mark], 0.3), borderColor: MARK[m.mark] }}
+                            />
+                            <span>{m.label}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
 
             {/* Active EO Layer Labels */}
             {(() => {

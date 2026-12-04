@@ -37,7 +37,7 @@ const AlertBanner = () => {
     const borderColor = isCritical
         ? 'rgba(239, 68, 68, 0.4)'
         : 'rgba(245, 158, 11, 0.3)';
-    const textColor = isCritical ? '#ef4444' : '#f59e0b';
+    const textColor = isCritical ? '#a72144' : '#f59e0b';
 
     // Find dominant contributing factor
     const factors = [];
@@ -49,14 +49,14 @@ const AlertBanner = () => {
     }
 
     return (
-        <div style={{
+        <div className="operational-alert" role="status" style={{
             position: 'fixed',
             top: 'var(--classification-band)',
             left: 0,
             right: 0,
             zIndex: 9999,
             background: bgColor,
-            backdropFilter: 'blur(20px)',
+            backdropFilter: 'none',
             borderBottom: `1px solid ${borderColor}`,
             padding: '6px 16px',
             display: 'flex',
@@ -67,7 +67,7 @@ const AlertBanner = () => {
         }}>
             <AlertTriangle size={14} style={{ color: textColor, flexShrink: 0 }} />
             <span style={{
-                fontSize: '0.6rem',
+                fontSize: 'var(--type-micro)',
                 fontWeight: 600,
                 letterSpacing: '1.5px',
                 color: textColor,
@@ -77,7 +77,7 @@ const AlertBanner = () => {
             </span>
             {factors.length > 0 && (
                 <span style={{
-                    fontSize: '0.5rem',
+                    fontSize: 'var(--type-micro)',
                     color: 'var(--ink-3)',
                     letterSpacing: '0.3px'
                 }}>
@@ -86,6 +86,7 @@ const AlertBanner = () => {
             )}
             <button
                 onClick={() => setDismissed(true)}
+                aria-label="Dismiss escalation alert"
                 style={{
                     background: 'transparent',
                     border: 'none',

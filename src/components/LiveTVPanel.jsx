@@ -1,6 +1,8 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { Tv, Volume2, VolumeX } from 'lucide-react';
 import { getRegion } from '../data/regions.js';
+import { CITY_WALL_THEATERS } from '../data/cityFeeds.js';
+import CityWallPanel from './CityWallPanel.jsx';
 
 const CHANNELS_PER_PAGE = 4;
 
@@ -8,6 +10,12 @@ const CHANNELS_PER_PAGE = 4;
  * Region-aware live-TV grid. Reads channel list from the region registry.
  * Switching viewMode swaps channels with no remount-flicker because we
  * keep the iframe `src` keyed by channel id, not by region.
+ *
+ * The Southeast Asia and Thailand theaters do not get a grid of channel
+ * tiles: they get the CITY WALL — one CCTV screen and one broadcast screen
+ * per city, each labelled with what it actually is. A grid of broadcasters
+ * says "this is what the region looks like"; a wall of cameras says where
+ * the operator is looking. The other theaters keep the grid, unchanged.
  */
 const LiveTVPanel = ({ viewMode = 'middleeast' }) => {
   const channels = useMemo(() => getRegion(viewMode).channels, [viewMode]);
@@ -25,11 +33,15 @@ const LiveTVPanel = ({ viewMode = 'middleeast' }) => {
     }));
   }, [viewMode]);
 
+  if (CITY_WALL_THEATERS.includes(viewMode)) {
+    return <CityWallPanel />;
+  }
+
   return (
     <div className="grid-panel" style={{
       display: 'flex',
       flexDirection: 'column',
-      borderRadius: 'var(--radius)',
+      borderRadius: '0',
       overflow: 'hidden',
       flexShrink: 0,
       maxHeight: '180px',
@@ -40,7 +52,7 @@ const LiveTVPanel = ({ viewMode = 'middleeast' }) => {
         gap: '6px',
         padding: '5px 10px',
         borderBottom: '1px solid var(--border-color)',
-        fontSize: '0.6rem',
+        fontSize: 'var(--type-micro)',
         fontWeight: 600,
         letterSpacing: '1px',
         color: 'var(--text-muted)',
@@ -51,8 +63,8 @@ const LiveTVPanel = ({ viewMode = 'middleeast' }) => {
         {activeChannel && (
           <span style={{
             marginLeft: 'auto',
-            fontSize: '0.5rem',
-            color: '#ef4444',
+            fontSize: 'var(--type-micro)',
+            color: '#a72144',
             fontWeight: 700,
             display: 'flex',
             alignItems: 'center',
@@ -62,7 +74,7 @@ const LiveTVPanel = ({ viewMode = 'middleeast' }) => {
               width: '5px',
               height: '5px',
               borderRadius: '50%',
-              background: '#ef4444',
+              background: '#a72144',
               animation: 'pulse-dot 1.5s infinite',
             }} />
             ON AIR
@@ -87,7 +99,7 @@ const LiveTVPanel = ({ viewMode = 'middleeast' }) => {
               key={ch.id}
               style={{
                 position: 'relative',
-                borderRadius: '4px',
+                borderRadius: '0',
                 overflow: 'hidden',
                 border: isActive
                   ? `1px solid ${ch.color}`
@@ -125,7 +137,7 @@ const LiveTVPanel = ({ viewMode = 'middleeast' }) => {
                 pointerEvents: 'none',
               }}>
                 <span style={{
-                  fontSize: '0.48rem',
+                  fontSize: 'var(--type-micro)',
                   fontWeight: 600,
                   color: 'var(--ink)',
                   letterSpacing: '0.2px',
@@ -153,7 +165,7 @@ const LiveTVPanel = ({ viewMode = 'middleeast' }) => {
               key={i}
               onClick={() => setPageState({ viewMode, page: i })}
               style={{
-                width: '12px', height: '3px', borderRadius: '2px',
+                width: '12px', height: '3px', borderRadius: '0',
                 background: i === page ? 'var(--ink-2)' : 'var(--line)',
                 border: 'none', cursor: 'pointer', padding: 0,
                 transition: 'background 0.3s'

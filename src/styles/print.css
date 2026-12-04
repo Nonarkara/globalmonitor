@@ -68,9 +68,9 @@
 
     /* Header bar */
     .header-bar {
-        background: #f5f5f5 !important;
+        background: #f7f5ef !important;
         border: 1px solid #ddd !important;
-        border-radius: 4px !important;
+        border-radius: 0 !important;
         padding: 8px 12px !important;
         margin-bottom: 8px !important;
         backdrop-filter: none !important;
@@ -82,9 +82,9 @@
 
     /* World clock */
     .top-bar-clock {
-        background: #f5f5f5 !important;
+        background: #f7f5ef !important;
         border: 1px solid #ddd !important;
-        border-radius: 4px !important;
+        border-radius: 0 !important;
         padding: 4px 12px !important;
         margin-bottom: 6px !important;
     }
@@ -98,7 +98,7 @@
     .bottom-card {
         background: #fff !important;
         border: 1px solid #ddd !important;
-        border-radius: 4px !important;
+        border-radius: 0 !important;
         backdrop-filter: none !important;
         break-inside: avoid;
         page-break-inside: avoid;
@@ -141,10 +141,10 @@
         color: #333 !important;
     }
 
-    [style*="color: #ef4444"],
+    [style*="color: #a72144"],
     [style*="color: #f59e0b"],
-    [style*="color: #3b82f6"],
-    [style*="color: #22c55e"] {
+    [style*="color: #006eb8"],
+    [style*="color: #1a7444"] {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
     }

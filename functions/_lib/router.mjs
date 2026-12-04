@@ -1,3 +1,4 @@
+import { installAxiosWorkerAdapter } from './axiosWorkerAdapter.mjs';
 import {
     buildCopernicusUnavailablePayload,
     fetchCopernicusPreview,
@@ -7,6 +8,10 @@ import {
 import { fetchBriefingPayload, fetchTickerPayload } from '../../server/lib/intelligence.mjs';
 import { fetchMarketPayload } from '../../server/lib/marketData.mjs';
 import { fetchFirmsPayload } from '../../server/lib/firms.mjs';
+import { fetchWindField } from '../../server/lib/windField.mjs';
+import { fetchJmaTyphoon } from '../../server/lib/jmaTyphoon.mjs';
+import { fetchCityFeeds, fetchCityImage } from '../../server/lib/cityFeeds.mjs';
+import { fetchAirQualityPayload } from '../../server/lib/airQuality.mjs';
 import { computeEscalation } from '../../server/lib/escalation.mjs';
 import { computeStrikeStats } from '../../server/lib/strikeStats.mjs';
 import { fetchHumanitarianPayload } from '../../server/lib/humanitarian.mjs';
@@ -38,6 +43,9 @@ import {
 import { getSharedCache, recordHealth, useCached, getCacheEntries, getLoaderHealth } from './cache.mjs';
 import { fetchVesselsPayload } from './vessels.mjs';
 import { jsonResponse, optionsResponse } from './response.mjs';
+
+// Must run before any loader calls axios (see axiosWorkerAdapter.mjs).
+installAxiosWorkerAdapter();
 
 const applyEnv = (env = {}) => {
     for (const [key, value] of Object.entries(env)) {
@@ -187,6 +195,139 @@ export async function handleApiRequest(request, env, next) {
             return jsonResponse(result.payload, 200, result.meta);
         }
 
+        if (url.pathname === '/api/wind') {
+            const theater = url.searchParams.get('theater') || 'indopacific';
+            // Two levels, one shape. 10 m is the surface field the haze legend
+            // already names; 850 hPa (~1500 m) is the transport level, which is
+            // the air that actually carries the smoke. The 10 m cache key is
+            // left exactly as it was so the live layer keeps its warm entry
+            // across a deploy.
+            const level = String(url.searchParams.get('level') || '10m').toLowerCase() === '850hpa'
+                ? '850hPa'
+                : '10m';
+            const cacheKey = level === '10m' ? `wind:${theater}` : `wind:${theater}:${level}`;
+            // Fifteen minutes: the model's own `current` block is a 900-second
+            // interval, so a longer cache only ever serves a field that has
+            // already been superseded by the next cycle. It also means a
+            // throttled fetch — the one that comes back with holes in it —
+            // heals on its own within a quarter of an hour instead of sitting
+            // on the map for an hour.
+            const result = await useCached(
+                cacheKey,
+                15 * 60 * 1000,
+                () => fetchWindField(theater, { level }),
+                (p) => Array.isArray(p?.features) && p.features.length > 0
+            );
+            recordHealth(level === '10m' ? 'wind' : `wind:${level}`, Boolean(result.payload?.features?.length), null);
+            return jsonResponse(result.payload, 200, {
+                ...result.meta,
+                updatedAt: result.payload?.meta?.observedAt || result.meta.updatedAt
+            });
+        }
+
+        if (url.pathname === '/api/city-feeds') {
+            // ONE route, TWO behaviours: JSON by default, and the camera
+            // frame's bytes when `image=` is present. The proxy exists because
+            // one source sends `Cross-Origin-Resource-Policy: same-origin`
+            // and a browser then refuses the image outright; the server can
+            // fetch it. The host list is closed — a proxy that fetches any URL
+            // is a request-forger.
+            const image = url.searchParams.get('image');
+            if (image) {
+                const frame = await fetchCityImage(image);
+                if (!frame.ok) {
+                    return jsonResponse(
+                        { error: frame.error || 'the camera did not answer' },
+                        frame.status || 502,
+                        { source: 'city-image', cache: 'miss' }
+                    );
+                }
+                return new Response(frame.body, {
+                    status: 200,
+                    headers: {
+                        'content-type': frame.contentType,
+                        'cache-control': 'public, max-age=20',
+                        'x-tech-status': 'live',
+                        'x-tech-source': 'city-image'
+                    }
+                });
+            }
+            const result = await useCached(
+                'city-feeds',
+                5 * 60 * 1000,
+                () => fetchCityFeeds(),
+                (p) => Array.isArray(p?.cities) && p.cities.length > 0
+            );
+            recordHealth('city-feeds', true, null);
+            return jsonResponse(result.payload, 200, {
+                ...result.meta,
+                updatedAt: result.payload?.meta?.probedAt || result.meta.updatedAt
+            });
+        }
+
+        if (url.pathname === '/api/typhoon') {
+            try {
+                // JMA issues its analysis about four times a day, so half an
+                // hour is well inside the gap between bulletins.
+                const result = await useCached(
+                    'jma-typhoon',
+                    30 * 60 * 1000,
+                    () => fetchJmaTyphoon(),
+                    (p) => p?.type === 'FeatureCollection'
+                );
+                recordHealth('jma-typhoon', Boolean(result.payload?.features?.length), null);
+                return jsonResponse(result.payload, 200, {
+                    ...result.meta,
+                    updatedAt: result.payload?.meta?.observedAt || result.meta.updatedAt
+                });
+            } catch (error) {
+                // An unreachable bulletin is an outage, not an absence of
+                // storms. Say so and draw nothing — a 500 would read as a
+                // crash, and a quiet sky would read as "no storm today".
+                recordHealth('jma-typhoon', false, error.message);
+                return jsonResponse(
+                    {
+                        type: 'FeatureCollection',
+                        features: [],
+                        meta: {
+                            source: 'JMA',
+                            stormId: null,
+                            stormName: null,
+                            category: null,
+                            maxWindMs: null,
+                            maxWindKt: null,
+                            gustMs: null,
+                            pressureHpa: null,
+                            observedAt: null,
+                            fetchedAt: new Date().toISOString(),
+                            isForecast: false,
+                            quadrantRadii: true,
+                            storms: [],
+                            note: 'JMA typhoon bulletin unavailable — the upstream feed could not be read. No storm is drawn.'
+                        }
+                    },
+                    200,
+                    { status: 'error', source: 'JMA', updatedAt: new Date().toISOString(), cache: 'miss' }
+                );
+            }
+        }
+
+        if (url.pathname === '/api/air-quality') {
+            // AQI changes over minutes; the map doesn't care. Cache 30 min so
+            // a single dashboard session doesn't repeat 11 upstream calls.
+            const result = await useCached(
+                'air-quality',
+                30 * 60 * 1000,
+                () => fetchAirQualityPayload(),
+                (p) => Array.isArray(p?.features) && p.features.length > 0
+            );
+            recordHealth('air-quality', (result.payload?.meta?.live ?? 0) > 0, null);
+            return jsonResponse(result.payload, 200, {
+                ...result.meta,
+                updatedAt: result.payload?.meta?.observedAt || result.meta.updatedAt
+            });
+        }
+
         if (url.pathname === '/api/escalation') {
             // The FIRMS band follows the theater on screen; it used to be pinned
             // to the Middle East regardless of what the client asked for.
@@ -247,7 +388,9 @@ export async function handleApiRequest(request, env, next) {
 
         if (url.pathname === '/api/infrastructure') {
             const payload = computeInfrastructureStatus(cache);
-            return jsonResponse(payload, 200, { status: 'live', updatedAt: payload.updatedAt, cache: 'miss' });
+            // A hand-maintained registry is not a live feed: badge it and
+            // carry the registry's own date, never now().
+            return jsonResponse(payload, 200, { status: 'sample', source: payload.source, updatedAt: payload.updatedAt, cache: 'miss' });
         }
 
         if (url.pathname === '/api/fronts') {
@@ -294,12 +437,37 @@ export async function handleApiRequest(request, env, next) {
 
         if (url.pathname === '/api/sentiment') {
             const theater = url.searchParams.get('theater') || 'middleeast';
-            const result = await useCached(
-                `gdelt:${theater}`,
-                30 * 60 * 1000,
-                () => fetchGdeltSentiment(theater),
-                (p) => Array.isArray(p?.timeline) && p.timeline.length > 0
-            );
+            let result;
+            try {
+                result = await useCached(
+                    `gdelt:${theater}`,
+                    30 * 60 * 1000,
+                    () => fetchGdeltSentiment(theater),
+                    (p) => Array.isArray(p?.timeline) && p.timeline.length > 0
+                );
+            } catch (err) {
+                // GDELT is rate limited per IP and Cloudflare's egress is
+                // shared, so this fails routinely. A 500 told the client
+                // "the endpoint is broken"; the truth is "the upstream
+                // reading is unavailable right now". Say that, with 200 and
+                // an empty timeline the panel can render honestly.
+                console.error('sentiment unavailable:', err.message);
+                return jsonResponse(
+                    {
+                        timeline: [],
+                        query: null,
+                        fetchedAt: null,
+                        note: 'GDELT tone timeline unavailable — upstream rate limit or timeout.'
+                    },
+                    200,
+                    {
+                        status: 'stale',
+                        source: 'gdelt-unavailable',
+                        updatedAt: new Date().toISOString(),
+                        cache: 'miss'
+                    }
+                );
+            }
             if (result.meta.cache !== 'hit') upsertSentimentReadings(result.payload).catch(() => {});
             return jsonResponse(result.payload, 200, result.meta);
         }
@@ -433,7 +601,7 @@ export async function handleApiRequest(request, env, next) {
 
         if (url.pathname === '/api/oil-prices') {
             const result = await useCached(
-                'oil-prices',
+                'oil-prices:v2',
                 30 * 60 * 1000,
                 () => fetchOilPriceTimeline(),
                 (p) => Array.isArray(p?.brent)

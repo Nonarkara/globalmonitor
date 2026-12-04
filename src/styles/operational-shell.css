@@ -1,0 +1,344 @@
+/* Operational table: ONE compact row of chrome; instruments open only on
+   request. Non-Slop (MIT), pinned in .non-slop. See STYLE.md for deliberate
+   identity. */
+/* The type scale lives in index.css (Display / Body / Micro). This file used
+   to redefine --type-10 … --type-40 with its own values, which silently
+   created a fourth size ladder. It is deliberately not redefined here. */
+.app-container[data-shell="compact"] {
+  /* ONE row of chrome. The clock is an instrument INSIDE that row, not a
+     band above it — a band earns its height, and the old 29px clock rail
+     above a 58px masthead earned none of it.
+     --op-clock is the instrument's own floor inside the row;
+     --op-header is the row's ceiling in rem, so the chrome scales with the
+     fluid type scale instead of fighting it;
+     --op-bar is the row the contract sets: 3.25rem is 53.8px at the 1440 root
+     of 16.56px, which with the 18px legal marking keeps the whole stack
+     inside the 74px budget. */
+  --op-clock: 1.75rem; --op-header: 3.5rem; --op-bar: min(var(--op-header), 3.25rem);
+  --op-bottom: 2.75rem;
+  --mf-clock-h: var(--op-bar); --mf-header-h: var(--op-bar);
+  --mf-chrome-top: var(--op-bar);
+  --mf-ticker-h: var(--op-bottom);
+  /* The shell sits directly under the legal marking, so the chrome above the
+     map is the marking plus this one row — nothing else. */
+  position: absolute !important; inset: var(--classification-band) 0 !important;
+  display: block !important; width: auto !important; height: auto !important;
+  min-height: 0 !important; overflow: hidden !important; padding: 0 !important;
+  pointer-events: none; gap: 0 !important;
+}
+/* The clock cell in the row: the reference clock, the theater it is keeping
+   time for, and the index of the world's time around it. */
+.app-container[data-shell="compact"] .top-bar-clock {
+  display: flex !important; position: static !important;
+  flex-direction: row !important; align-items: center !important; justify-content: flex-start !important;
+  gap: 12px !important; width: auto !important; max-width: none !important; border: none !important;
+  height: auto !important; min-height: 0 !important; max-height: none !important;
+  padding: 0 !important; overflow: visible; z-index: 40; pointer-events: auto;
+  flex: 0 0 auto;
+}
+/* The reference clock may not be truncated. The 12rem cap was a guess made
+   before the city label and the instrument face were measured; the label now
+   sizes itself and the cap is gone. */
+.app-container[data-shell="compact"] .primary-clock-center {
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  height: auto !important; min-height: var(--op-clock); max-width: none !important;
+  flex: 0 0 auto;
+}
+/* City over face — the instrument reads the way a clock reads. */
+.app-container[data-shell="compact"] .primary-clock-content { display:flex!important;flex-direction:column!important;align-items:center!important;gap:1px!important;height:auto!important;min-height:0!important;padding:0!important;width:auto!important; }
+.app-container[data-shell="compact"] .clock-tz-small {display:none;}
+.app-container[data-shell="compact"] > [style*="position: fixed"],
+.app-container[data-shell="compact"] [role="dialog"],
+.app-container[data-shell="compact"] .modal-overlay {pointer-events:auto!important;}
+.app-container[data-shell="compact"] .primary-clock-content .clock-time-large {font-size: var(--type-instrument)!important;line-height:1!important;}
+.app-container[data-shell="compact"] .clock-city,
+.app-container[data-shell="compact"] .clock-city-small {font-size: var(--type-micro)!important;line-height:1.1!important;}
+.app-container[data-shell="compact"] :is(.clock-city,.clock-city-small) {color:var(--chrome-ink,var(--ink))!important;}
+.app-container[data-shell="compact"] .clock-war-date {display:none;}
+/* The theater the reference clock is keeping time for. It is a name, not a
+   label to be trimmed: it is dropped whole when the row runs out of room,
+   never cut in half. */
+.app-container[data-shell="compact"] .clock-theater-ref {
+  display:flex!important; align-items:center!important; flex:0 0 auto;
+  font-family:var(--font-display); font-size:var(--type-micro)!important;
+  letter-spacing:.09em; text-transform:uppercase; font-weight:500;
+  color:var(--chrome-muted,var(--ink-2))!important;
+  white-space:nowrap; padding-left:2px;
+}
+.app-container[data-shell="compact"] .clock-time-small {font-size: var(--type-body)!important;line-height:1!important;}
+/* The world-clock index: packed from the left, and the tail is what gives
+   way. A clock is hidden whole — never clipped mid-item, never scrolled. */
+.app-container[data-shell="compact"] .secondary-clocks-side {
+  display:flex!important; flex-wrap:nowrap!important; gap:8px!important;
+  align-items:center!important; flex:0 0 auto; min-width:0;
+}
+.app-container[data-shell="compact"] .header-bar {
+  position:absolute!important; top:0!important; left:0;right:0;
+  display:flex!important; flex-direction:row!important; align-items:center!important;
+  justify-content:flex-start!important;
+  height:var(--op-bar)!important; min-height:0!important; max-height:none!important;
+  padding:0 8px!important; gap:12px!important; width:auto!important;
+  z-index:45!important; overflow:visible!important; pointer-events:auto;
+}
+.app-container[data-shell="compact"] .header-brand-strip {
+  /* auto, not a fixed 132px: the strip has to be able to SHRINK when the
+     row gives something up, or the space it holds is dead weight. The
+     max-width keeps the four marks inside the space they were measured in. */
+  flex:0 0 auto; width:auto!important; max-width:132px!important;
+  display:flex; align-items:center; justify-content:flex-start; gap:6px!important;
+  padding:3px 4px!important; min-height:0!important; overflow:hidden; background:#fff;
+}
+.app-container[data-shell="compact"] .header-brand-logo {height:17px!important;max-width:27px!important;object-fit:contain;filter:none!important;}
+.app-container[data-shell="compact"] .header-brand-logo-pmua {height:22px!important;max-width:40px!important;}
+.app-container[data-shell="compact"] .header-status {flex:0 0 auto;min-width:0;width:auto!important;justify-content:flex-start!important;gap:8px;}
+.app-container[data-shell="compact"] .header-title-lockup {min-width:0;max-width:15.5rem;align-items:flex-start;}
+.app-container[data-shell="compact"] .header-title {font-size: var(--type-body)!important;line-height:1.15!important;letter-spacing:.02em!important;white-space:nowrap!important;text-transform:none!important;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.app-container[data-shell="compact"] .header-subtitle {font-size: var(--type-micro)!important;letter-spacing:0!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.app-container[data-shell="compact"] .gw-header-mark {width:28px;height:28px;}
+.app-container[data-shell="compact"] .gw-availability {font-size: var(--type-micro);line-height:1.2;}
+.app-container[data-shell="compact"] .header-controls {flex:0 0 auto;display:flex!important;flex-wrap:nowrap!important;justify-content:flex-end!important;min-width:0;width:auto!important;gap:4px!important;}
+.app-container[data-shell="compact"] .header-controls :is(.map-first-header-layers,.map-first-header-intel,.map-first-header-markets) {display:inline-flex!important;}
+/* The theater tabs sit right of the clock index and carry the row to the
+   controls. The slack in the row collects between them, so the index never
+   pushes another element out of the line. */
+.app-container[data-shell="compact"] .header-region-tabs {display:flex;flex-wrap:nowrap!important;min-width:0;width:auto!important;max-width:none!important;flex:0 0 auto;margin-left:auto;}
+.app-container[data-shell="compact"] .header-icon-button,
+.app-container[data-shell="compact"] .header-region-tab,
+.app-container[data-shell="compact"] .header-button {min-height:44px!important;max-height:44px;white-space:nowrap;flex-shrink:0;padding:4px 8px!important;}
+.app-container[data-shell="compact"] .header-icon-label,
+.app-container[data-shell="compact"] .header-region-tab {font-size: var(--type-micro)!important;letter-spacing:0!important;}
+.app-container[data-shell="compact"] .header-button-manual,
+.app-container[data-shell="compact"] .header-button-papers {display:none;}
+.compact-region-select {display:none;min-width:0;max-width:155px;height:44px;font:inherit;font-size: var(--type-body);background:var(--panel);color:var(--ink);border:1px solid var(--line-2);}
+.compact-region-menu {display:block;padding:8px;font-size: var(--type-body);}
+.compact-region-menu select {display:block;width:100%;height:44px;background:var(--panel);color:var(--ink);font:inherit;}
+.app-container[data-shell="compact"] .header-tools-menu {max-height:calc(100dvh - 140px);overflow-y:auto;z-index:80;}
+.app-container[data-shell="compact"] .header-tools-menu button {min-height:44px;font-size: var(--type-body);}
+.app-container[data-shell="compact"] .map-wrapper {
+  position:absolute!important;top:var(--op-bar)!important;
+  left:0!important;right:0!important;bottom:var(--op-bottom)!important;
+  width:auto!important;height:auto!important;min-height:0!important;z-index:0;
+}
+.app-container[data-shell="compact"] .map-wrapper .maplibregl-map,
+.app-container[data-shell="compact"] .map-wrapper .maplibregl-canvas-container {min-height:0!important;}
+.app-container[data-shell="compact"] .map-first-layers-rail {top:calc(var(--op-bar) + 8px)!important;z-index:18;}
+.app-container[data-shell="compact"] .news-ticker-wrapper {position:absolute!important;bottom:0!important;left:0;right:0;height:var(--op-bottom)!important;min-height:0!important;max-height:var(--op-bottom);width:auto!important;z-index:30;overflow:hidden;pointer-events:auto;}
+.app-container[data-shell="compact"] .left-sidebar,
+.app-container[data-shell="compact"] .right-sidebar,
+.app-container[data-shell="compact"] .bottom-bar,
+.app-container[data-shell="compact"] .multi-front-row {display:none!important;}
+.app-container[data-shell="compact"][data-mobile-drawer="layers"] .left-sidebar,
+.app-container[data-shell="compact"][data-mobile-drawer="intel"] .right-sidebar,
+.app-container[data-shell="compact"][data-mobile-drawer="markets"] .bottom-bar {
+  display:flex!important; flex-direction:column!important; position:absolute!important;
+  top:var(--op-bar)!important;bottom:var(--op-bottom)!important;
+  width:min(360px,calc(100vw - 48px))!important; height:auto!important;
+  max-height:none!important;min-height:0!important;grid-column:auto!important;grid-row:auto!important;
+  overflow:auto!important;visibility:visible!important;transform:none!important;
+  padding:8px!important;gap:8px!important;background:var(--panel)!important;
+  border:1px solid var(--line-2);pointer-events:auto!important;z-index:25!important;
+}
+.app-container[data-shell="compact"] .left-sidebar {left:0!important;right:auto!important;}
+.app-container[data-shell="compact"] .right-sidebar,
+.app-container[data-shell="compact"] .bottom-bar {left:auto!important;right:0!important;}
+.app-container[data-shell="compact"] :is(.left-sidebar,.right-sidebar,.bottom-bar) > * {flex:0 0 auto!important;min-width:0!important;max-height:none!important;width:100%!important;}
+.app-container[data-shell="compact"] .map-first-mobile-tabs,
+.mobile-theater-nav {display:none!important;}
+/* The SOURCES plate is an instrument label, not a hover panel: every reading
+   and every qualification has to be visible at once. It used to be 220px wide
+   and 170px tall, which held 168px of a 444px column — two thirds of the
+   provenance sat behind a scrollbar nobody scrolled. Wider, taller, and
+   lifted clear of the MapLibre attribution it used to cover. */
+/* The plate is wide and tall enough to hold every reading and every
+   qualification at once. It grew by five lines when the key started naming
+   the class each colour stands for — a plate that is too small for its
+   content scrolls a qualification out of sight, which is the same as not
+   having it. */
+/* The plate is an instrument, not a hover panel: every reading and every
+   qualification is visible at once, and the plate is wide and tall enough to
+   hold them. The cap used to be 384px, which held five rows and quietly
+   scrolled the rest — the cable registry and the cyclone, the two rows that
+   say what the new marks ARE, were the ones that went missing. 620px holds
+   all eight rows at 1440. */
+/* The plate is a COLUMN: a head, a LIST that scrolls, and a foot that says
+   how many readings are below the fold. The scroll lives in the list, not in
+   the plate, so the disclosure stays pinned and keeps telling the truth while
+   the reader scrolls. The plate itself does not scroll — `overflow:hidden`,
+   not `auto` — because a plate that scrolls hides its own disclosure. */
+/* The ceiling is in REM, because the type inside the plate is.
+   The cap used to be 620px — a fixed-pixel budget for a font that scales
+   with the fluid root (13px to 24px across the viewport range). At 1440
+   that left the plate 77px of room it never used; at 1913 the rows had
+   grown to 641px and the plate was 45px short of holding them, so it held
+   a reading back at 39 widths where the map was perfectly big enough.
+   The same lesson the chrome row learned: a budget in fixed pixels
+   measures the wrong thing on every screen but one.
+
+   AND THE CUSHION ABOVE THE PLATE WAS 64px OF NOTHING. The plate stands
+   56px above the credit band; above the plate there is no control, no
+   label, no map furniture — the map's top-right corner is map. So the
+   reserve was 16px, the same gap the plate keeps on its right edge. */
+.app-container[data-shell="compact"] .map-legend--traffic {contain:none!important;width:300px!important;max-width:calc(100vw - 16px)!important;left:auto!important;right:8px!important;top:auto!important;bottom:56px!important;max-height:min(44rem, calc(100% - 72px));overflow:hidden;font-size: var(--type-micro);}
+.app-container[data-shell="compact"] .map-coord-readout {left:8px;bottom:80px;padding:4px 6px;}
+.app-container[data-shell="compact"] .map-eo-labels {left:8px;right:240px;bottom:26px;transform:none;max-width:none;justify-content:flex-start;gap:2px;}
+.app-container[data-shell="compact"] .map-eo-label {padding:2px 4px;border:0;gap:4px;flex-wrap:wrap;}
+.app-container[data-shell="compact"] p {max-width:65ch;}
+.app-container[data-shell="compact"] .bottom-card {box-shadow:none!important;backdrop-filter:none!important;border-radius:0!important;}
+/* The legal links sit IN the ticker strip, as a flex child of it. They used
+   to be a fixed overlay with a hardcoded 165px reservation in the ticker —
+   the reservation was always short of the links' real width, so the wire
+   and the links collided. In-flow, the layout reserves the space itself. */
+.legal-footer-links {position:static!important;flex:0 0 auto!important;display:flex!important;align-items:center!important;height:44px;margin-left:10px;padding-right:6px;background:transparent;z-index:auto;}
+.legal-footer-link {position:static!important;min-width:44px!important;min-height:44px!important;font-size: var(--type-micro)!important;color:var(--ink-2)!important;background:transparent!important;}
+.legal-footer-link:hover,.legal-footer-link:focus-visible {color:var(--ink)!important;}
+.legal-footer-sep {color:var(--ink-2)!important;}
+/* The attribution's own info button was enlarged to a 44px touch target
+   while the control still reserved MapLibre's default 24–28px for it, so
+   the button sat on the tail of the credit line and clipped it. Reserve the
+   space the button actually takes, and square it — no pills.
+   THE BUTTON ALSO HUNG UNDER THE WIRE. It is 44px tall on a 24px credit
+   line, so it overhung the map's bottom edge by 10px — and the ticker sits
+   on that edge, 30px above the button in the stack. Ten pixels of the
+   control was behind the wire.
+   THE ATTRIBUTION IS A BAND, AND THE PLATE SITS ABOVE IT. The credit line
+   and its 44px toggle share one 44px band in the map's bottom-right corner,
+   that band sits directly above the wire, and the plate's bottom edge sits
+   above that band. Two surfaces in one corner is a fact of the layout; the
+   fix is that they are neighbours, not that one of them is cut in half.
+   MapLibre ships its own typeface in this control, so the house font is
+   stated here: one font per role, and no Helvetica/Arial leaking in from a
+   vendor stylesheet. */
+.app-container[data-shell="compact"] .maplibregl-ctrl-bottom-right { bottom: 2px !important; }
+.app-container[data-shell="compact"] .maplibregl-ctrl-attrib {padding-right:48px!important;border-radius:0!important;min-height:44px;margin-bottom:0!important;font-family: var(--font-body);}
+.app-container[data-shell="compact"] .maplibregl-ctrl-attrib-button {width:44px;height:44px;border-radius:0!important;}
+/* ═══════════════════════════════════════════════════════════════════
+   THE DROP ORDER — what gives way, in what order, and why.
+
+   One row of chrome and a fixed set of things to say in it. When the row
+   runs out of room the world-clock index gives way first: the tail goes,
+   whole clocks, never half of one and never scrolled. The index is
+   ordered by what a clock still says to an operator watching this
+   theater, so the tail is the far-flung clocks — Washington, Honolulu,
+   Canberra — and they go before the theater's own cities do.
+
+   HOW MANY clocks are dropped is MEASURED at run time, not guessed from a
+   ladder of viewport widths. A ladder is wrong the moment the title grows
+   a word, the theater gains a tab, or a phone is 390px wide instead of
+   393: the first version of this row was built on such a ladder and it
+   overflowed at every width from 320 to 1920, with the last two buttons
+   pushed off the side of the screen where nobody can reach them. The row
+   now measures itself and drops whole clocks until it holds
+   (see the fit in WorldClock.jsx).
+
+   The rules below are the COARSE backstop for the case where that
+   measurement never runs — a stylesheet without its script, a print
+   stylesheet, a crawler. They are deliberately far below the widths where
+   the row is comfortable, so the measurement is what normally decides.
+   ═══════════════════════════════════════════════════════════════════ */
+@media(max-width:900px) { .secondary-clocks-side {display:none!important;} }
+
+@media(max-width:1180px) {
+  /* The tab strip is 360px wide; the compact select that replaces it is
+     155px. Below this width the strip cannot hold the line beside the
+     reference clock and the controls, so it gives way to the select — and
+     the index takes the difference. */
+  .app-container[data-shell="compact"] .header-region-tabs {display:none!important;margin-left:0!important;}
+  .app-container[data-shell="compact"] .header-controls {margin-left:auto!important;}
+  .compact-region-select {display:block;}
+  .app-container[data-shell="compact"] .header-status > :not(.header-title-lockup):not(.gw-header-identity) {display:none;}
+}
+@media(max-width:720px) {
+  /* The phone row is one 44px line: partners, name, reference clock,
+     controls. A band earns its height, and the phone row now carries the
+     whole top chrome in one line instead of two bands and 86px. */
+  .app-container[data-shell="compact"] {--op-bar:44px;}
+  .app-container[data-shell="compact"] .header-bar {
+    display:flex!important; flex-direction:row!important; align-items:center!important;
+    justify-content:flex-start!important;
+    /* Five and three, not six and four: at 390px the row was three pixels
+       too wide, which pushed the last touch target off the side of the
+       screen. A phone has no spare pixels and no way to scroll to them. */
+    gap:5px!important; height:var(--op-bar)!important; padding:0 3px!important;
+  }
+  .app-container[data-shell="compact"] .header-brand-strip {
+    flex:0 0 auto!important; width:auto!important; max-width:none!important;
+    padding:0 3px!important; gap:4px!important; background:#fff;
+  }
+  .app-container[data-shell="compact"] .header-brand-logo {height:12px!important;max-width:21px!important;min-width:0!important;}
+  .app-container[data-shell="compact"] .header-brand-logo-pmua {height:15px!important;max-width:26px!important;}
+  .app-container[data-shell="compact"] .header-status {flex:0 0 auto!important;width:auto!important;}
+  .app-container[data-shell="compact"] .header-title {font-size: var(--type-body)!important;}
+  .app-container[data-shell="compact"] .header-subtitle,
+  .app-container[data-shell="compact"] .gw-availability,
+  .app-container[data-shell="compact"] .gw-header-mark {display:none;}
+  .app-container[data-shell="compact"] .header-controls {flex:0 0 auto!important;justify-content:flex-end!important;gap:2px!important;margin-left:auto!important;}
+  .app-container[data-shell="compact"] .header-icon-button {min-width:44px!important;padding:4px!important;}
+  .app-container[data-shell="compact"] .header-controls .header-icon-label {display:none;}
+  .app-container[data-shell="compact"] .header-region-tab {font-size: var(--type-micro)!important;}
+  .compact-region-select {max-width:92px;width:92px;font-size: var(--type-micro);}
+  .app-container[data-shell="compact"] .compact-region-select {display:none;}
+  .app-container[data-shell="compact"] .header-controls .header-button {display:none!important;}
+  .app-container[data-shell="compact"] .secondary-clocks-side {display:none!important;}
+  /* The theater name gives way on the phone: the row already holds four
+     44px touch targets and the reference clock, and the map in front of
+     the reader is the theater. It is dropped whole, never cut. */
+  .app-container[data-shell="compact"] .clock-theater-ref {display:none!important;}
+  /* On a phone the plate is narrower, so the copy stacks taller. It still has
+     to hold every qualification: the cap gives way to the content, and only
+     scrolls when the screen genuinely has no room left.
+     THE CAP IS A MEASUREMENT, NOT A TYPED NUMBER. At 390x844 the map band is
+     720px; a 320px plate leaves 400px of it open across the full width, and
+     the 196px plate leaves a further 194px of open map beside it. The list
+     inside scrolls, and the plate says how many readings are below the fold —
+     a plate that shows four of eight readings and says nothing is a box that
+     lies about what it holds. */
+  .app-container[data-shell="compact"] .map-legend--traffic {max-width:196px!important;max-height:min(320px, calc(100% - 130px))!important;right:4px!important;bottom:54px!important;padding:4px!important;}
+  /* On a phone the key is WORDS, not a strip. Twenty pixels divided seven
+     ways is a mark of two point eight pixels: a smear, not a key. The class
+     names are the key, and the mark's own popup names the class on tap. A
+     row with one or two colours keeps its strip, which is legible at that
+     size. */
+  .app-container[data-shell="compact"] .map-legend-key--dense {display:none!important;}
+  .app-container[data-shell="compact"] .map-legend-classes {display:block!important;}
+  .app-container[data-shell="compact"] .map-coord-readout {display:none;}
+  .app-container[data-shell="compact"] .map-eo-labels {left:4px;right:172px;bottom:30px;flex-direction:column;align-items:flex-start;}
+  .app-container[data-shell="compact"] .map-first-layers-rail {display:none!important;}
+  .app-container[data-shell="compact"] .header-tools-trigger svg:last-child {display:none;}
+}
+/* Below 430px the phone row cannot hold four partner marks, the product
+   name, the reference clock and four 44px touch targets. The marks give
+   way first — PMUA, the anchor, stays. They are sponsors; the clock and
+   the controls are the instrument. */
+@media(max-width:430px) {
+  .app-container[data-shell="compact"] .header-brand-strip {
+    gap:0!important; padding:0!important; background:transparent;
+  }
+  .app-container[data-shell="compact"] .header-brand-logo {display:none!important;}
+  .app-container[data-shell="compact"] .header-brand-logo-pmua {
+    display:block!important; height:15px!important; max-width:26px!important;
+  }
+}
+/* Below 340px the row cannot hold the mark and the product name beside the
+   reference clock and the controls. The mark and the name go — the
+   instrument and the controls stay. */
+@media(max-width:340px) {
+  .app-container[data-shell="compact"] .header-brand-strip {display:none!important;}
+  .app-container[data-shell="compact"] .header-status {display:none!important;}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}
+}
+:focus-visible {outline:2px solid var(--green,#2c6e4b)!important;outline-offset:2px;}
+.operational-alert {position:fixed!important;top:110px!important;left:72px!important;right:auto!important;max-width:calc(100vw - 88px);z-index:24!important;background:var(--panel)!important;flex-wrap:wrap;justify-content:flex-start!important;backdrop-filter:none!important;animation:none!important;}
+.operational-alert button {min-width:44px;min-height:44px;}
+.app-container[data-shell="compact"] .header-subtitle {color:var(--chrome-muted,var(--ink-2))!important;}
+.app-container[data-shell="compact"] .map-legend {contain:none;}
+.app-container[data-shell="compact"] .map-legend-title {color:var(--ink-2)!important;font-size: var(--type-micro)!important;}
+.app-container[data-shell="compact"] :is(.map-legend-item,.map-coord-readout,.news-item,.news-item span) {font-size: var(--type-body)!important;}
+.app-container[data-shell="compact"] .map-coord-readout__label {font-size: var(--type-micro)!important;}
+.app-container[data-shell="compact"] .map-eo-label span {font-size: var(--type-micro)!important;}
+.app-container[data-shell="compact"] .news-badge > span {font-size: var(--type-micro)!important;color:var(--ink)!important;background:var(--panel)!important;border-radius:0!important;}
+.app-container[data-shell="compact"] .news-badge button {min-width:44px;min-height:44px;justify-content:center;align-items:center;}
+.app-container[data-shell="compact"] .maplibregl-ctrl-attrib {max-width:calc(100vw - 8px);font-size: var(--type-micro);}
+.app-container[data-shell="compact"] .maplibregl-ctrl-attrib:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-inner {display:none;}
+.app-container[data-shell="compact"] .news-item {display:inline-flex;align-items:center;min-height:44px;}
