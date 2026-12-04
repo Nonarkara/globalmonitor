@@ -2,7 +2,7 @@
 
 Generated from `lib/rules.mjs` and `lib/render.mjs` by `node bin/non-slop.mjs rules --md`. Do not edit by hand.
 
-Severity: **P0** anyone notices · **P1** a designer notices · **P2** polish. A hit is a question; a stack of hits is slop. Rules marked *access* can't be allowed away: if STYLE.md lists them they show as ASK-OWNER (raise it, don't change it). A rule marked **REVIEW** is listed and not scored. The scanner does not rewrite it. `generic-promise` is that writing check: an empty promise, not a banned word. A phrase under Allow, or a phrase or marker under Protected voice, is not flagged.
+Severity: **P0** anyone notices · **P1** a designer notices · **P2** polish. A hit is a question; a stack of hits is slop. Rules marked *access* can't be allowed away: if STYLE.md lists them they show as ASK-OWNER (raise it, don't change it). A rule marked **REVIEW** is listed and not scored. The scanner does not rewrite it. Three rules are REVIEW, and all three are writing checks rather than banned words: `generic-promise` (an empty promise with no subject and no number), `agentless-passive` (the outcome is stated, the cause is missing) and `zombie-noun` (a process noun hiding its verb). They quote the sentence and stop; the law behind them is `skills/writing-laws/`. A phrase under Allow, or a phrase or marker under Protected voice, is not flagged.
 
 ## Static scan (`non-slop scan`)
 
@@ -26,6 +26,7 @@ Severity: **P0** anyone notices · **P1** a designer notices · **P2** polish. A
 | `neon-glow` | P2 | Coloured glow shadows (0 0 30px <saturated colour>) | Remove; separate with space or a hairline. | STYLE.md lists it |
 | `cream-terracotta` | P1 | Cream ground + terracotta accent: the second-order 'tasteful' default | If it isn't your brand, derive ground and accent from the subject. | It is your house paper and ink: list both colours in STYLE.md → Allow → colour (Non's warm paper is a choice). |
 | `dark-command-centre` | P1 | Dark 'command centre' by default: navy/near-black ground plus glow, glass or gradient | Light by default. Dark only when the product is used in the dark, and then without glow or glass. | The product is used in the dark, or STYLE.md says dark. |
+| `memorised-gradient` | P0 | The memorised gradient #667eea→#764ba2 (ST-01: the strongest single tell) | One flat brand colour from the subject's world. A gradient only with a job (photo veil, data ramp). | It is your brand gradient, named in STYLE.md. |
 
 ### Boxes and depth
 
@@ -47,6 +48,9 @@ Severity: **P0** anyone notices · **P1** a designer notices · **P2** polish. A
 | `centered-hero` | P1 | Centred hero: headline + subhead + two buttons, all centred | Open with the most characteristic thing in the subject (the map, the number, the photo, the table); one primary action. | STYLE.md lists it |
 | `card-grid-3` | P1 | Three (or four) identical cards in a row as the default composition | Vary weight: one thing leads; or use a list/table if the items are parallel. | The content really is three parallel things of equal weight (rare). |
 | `modal-on-load` | P1 | A modal, wall or cookie-style overlay on first load | Answer the question first; onboarding and disclaimers go inline or on demand. | A legal gate you are required to show. |
+| `grid-span-overflow` | P1 | A grid child spans more tracks than the grid has (SP-07: the blowout) | Span within the track count, or grid-template-columns:repeat(n,minmax(0,1fr)) so a wide child cannot push the track out. | STYLE.md lists it |
+| `z-index-guess` | P1 | A z-index invented instead of taken from a scale (SP-05) | One scale: base 0 · raised 10 · sticky 100 · overlay 1000 · modal 1100 · toast 1200. Nothing above the toast layer. | STYLE.md lists it |
+| `index-key` | P1 | A list keyed by its index (SP-03 class: the row that carries the wrong state after a reorder) | Key by a stable id from the data. An index key makes a reordered or filtered list carry the wrong item's state. | A static list that never reorders and holds no per-item state. |
 
 ### Motion
 
@@ -70,9 +74,12 @@ Severity: **P0** anyone notices · **P1** a designer notices · **P2** polish. A
 |---|---|---|---|---|
 | `hype-copy` | P2 | Filler marketing words (seamless, unlock, supercharge, revolutionise, elevate, cutting-edge…) | Say what it does, with a noun from this product and a real number. | Quotation or a sentence that is about the word. A phrase or marker in STYLE.md → Protected voice (or Allow → phrase) is not flagged. Non's own essays are not scanned (Markdown is skipped). |
 | `generic-promise` | P2 · REVIEW | Empty promise with no subject and no number (a world of colour, a journey, a future that is here) | Do not rewrite this automatically. Quote the sentence, say what it promises without a subject or a number, and propose the smallest edit that names the real thing. Do not invent a number. | A quotation (blockquote or q), or a phrase or marker listed in STYLE.md → Protected voice or Allow → phrase. One ordinary word is not this rule. The hit is REVIEW: it is not scored and nothing rewrites it. |
+| `agentless-passive` | P2 · REVIEW | Passive with no actor (the outcome is stated, the cause is not) | Do not rewrite this automatically. Quote the sentence, ask who did it, and if the reader needs to know, name them. The passive is a camera angle: it is only a question when the cause is missing. When the actor is the reader ('your request was sent') the sentence stays. | A quotation (blockquote or q), or a phrase or marker listed in STYLE.md → Protected voice or Allow → phrase. The hit is REVIEW: it is not scored and nothing rewrites it. |
+| `zombie-noun` | P2 · REVIEW | Process noun hiding its verb (the implementation of X names nobody who implements X) | Do not rewrite this automatically. Quote the phrase and find the verb inside it: whoever implements, configures, deploys or validates is the actor, and naming them makes the sentence shorter. Sometimes the noun form is right; then it stays. | A quotation (blockquote or q), or a phrase or marker listed in STYLE.md → Protected voice or Allow → phrase. The hit is REVIEW: it is not scored and nothing rewrites it. |
 | `fake-proof` | P1 | Fake social proof or round-number stats (Trusted by 10,000+ teams, 99.9% uptime, ★★★★★) | Real numbers with date and source, or nothing. | The number is real and sourced on the page. A quotation (blockquote or q) is not flagged. |
 | `generic-cta` | P2 | Generic button labels (Get Started, Learn More, Click Here, Submit) | Verb + object: 'Check my street', 'Download the CSV'. | STYLE.md lists it |
 | `placeholder-content` | P1 | Placeholder people, media or text (Lorem ipsum, John Doe, Acme, picsum, pravatar, Unsplash random) | Use real content early, including long labels and missing data. | STYLE.md lists it |
+| `hero-pill-badge` | P2 | A pill badge above the headline (ST-12: 'Introducing…', 'New: AI-powered') | Delete it. A badge earns its line only when it carries real, dated news. A single tell is a question; a stack of tells is the template. | STYLE.md lists it |
 
 ### Imagery
 
@@ -91,6 +98,7 @@ Severity: **P0** anyone notices · **P1** a designer notices · **P2** polish. A
 | `unnamed-button` | P1 | Icon-only button with no accessible name | Add aria-label (in the page's language) or visible text. | *access: ask the owner* |
 | `focus-removed` | P1 | Focus outline removed with no :focus-visible replacement anywhere | Keep a visible focus style (outline 2px, offset 2px) on every interactive element. | *access: ask the owner* |
 | `viewport` | P1 | Page has <head> but no viewport meta, or blocks zoom | <meta name="viewport" content="width=device-width, initial-scale=1">; never user-scalable=no or maximum-scale=1. | *access: ask the owner* |
+| `safe-area-missing` | P1 | viewport-fit=cover with no safe-area compensation (SP-16: the bar under the home indicator) | Pad fixed bars by env(safe-area-inset-bottom) and keep content clear of env(safe-area-inset-top). | STYLE.md lists it |
 
 ### Languages
 
@@ -127,7 +135,7 @@ Points: ≥6 SLOP, 3–5 REVIEW. Weights and thresholds come from the Oct 2026 m
 | `gradients` | 1 | ≥3 decorative gradient fills, or gradient text |
 | `glass` | 1 | ≥2 backdrop-blur layers |
 | `big-number-tiles` | 1 | ≥2 big bare numbers in tiles |
-| `long-lines` | 1 | Prose lines wider than ~40em (≈80+ Latin characters) |
+| `long-lines` | 1 | Prose lines wider than ~32em (≈65+ Latin characters — A4 line length) |
 | `type-chaos` | 1 | ≥9 distinct font sizes |
 | `mobile-overflow` | 1 | Phone (390) or 320px layout scrolls sideways |
 | `broken-placeholder` | 1 | Visible undefined/NaN, lorem ipsum or mock/sample data |
@@ -136,3 +144,11 @@ Points: ≥6 SLOP, 3–5 REVIEW. Weights and thresholds come from the Oct 2026 m
 | `focus-invisible` | 2 (access) | ≥2 controls show no visible change when reached with Tab |
 | `boxed-everything` | 0 | ≥70% of first-screen text inside boxes (reported only) |
 | `default-font` | 0 | Primary face is a stock default (reported only; the static scan judges fonts) |
+| `spacing-entropy` | 0 | Distinct spacing values (SIGNAL — advisory: computed styles resolve clamp/%/auto, so counts run high; compare a product baseline) |
+| `z-index-guess` | 1 | >6 distinct page z-index values, or one above the toast layer (SP-05; vendor panes excluded) |
+| `duplicate-sections` | 2 | Two sections whose 3-gram containment exceeds 0.8 (SP-03, the content loop; script-aware) |
+| `grid-orphan` | 1 | A grid whose last row strands a single item (SP-06: N items, N % columns = 1) |
+| `container-drift` | 1 | >2 different section container widths (SP-09: the left edge zigzags) |
+| `default-token-share` | 0 | Share of painted colours that are AI-purple, the memorised gradient, reflex-dark or neon defaults (SIGNAL — advisory: exact hex only, oklch/lab not counted) |
+| `vertical-runaway` | 1 | A marketing page over 10 viewport-heights with no map or data on the first screen (SP-02; PROPOSED, dashboards and maps are exempt) |
+| `vertical-runaway-severe` | 2 | A marketing page over 20 viewport-heights with no map or data on the first screen (SP-02, S0) |

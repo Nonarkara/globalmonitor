@@ -1,0 +1,350 @@
+{
+  "note": "These findings existed when the design law was adopted in this repository. They are a WORK QUEUE, not a clearance and not a naming. A naming has an owner, a reason, an anchor and an expiry; this file has none of those. Every entry stays here until it is fixed, or until STYLE.md names the choice on purpose (owner, reason, anchor, expiry). The gate does not fail on these, and it does fail on anything new. The key is the rule and the file, not the line: a line moves when the file is edited, and a queue that empties itself when the code shifts is not a queue.",
+  "created": "2026-12-04",
+  "tool": "non-slop",
+  "entries": [
+    {
+      "key": "heavy-image@.qa/live-suite-2026-10-21/asia-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-2026-10-21/asia-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-2026-10-21/asia-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-2026-10-21/asia-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-2026-10-21/backup-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-2026-10-21/backup-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-2026-10-21/backup-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-2026-10-21/backup-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-2026-10-21/mem-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-2026-10-21/mem-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/asia-live-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/asia-live-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/asia-live-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/asia-live-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/asia-live-768.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/asia-live-768.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/backup-final-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/backup-final-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/backup-final-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/backup-final-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/backup-final-768.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/backup-final-768.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/backup-live-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/backup-live-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/backup-live-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/backup-live-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/backup-live-768.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/backup-live-768.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/globewatch-live-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/globewatch-live-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/globewatch-live-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/globewatch-live-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/globewatch-live-768.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/globewatch-live-768.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/middleeast-live-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/middleeast-live-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/middleeast-live-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/middleeast-live-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-live/middleeast-live-768.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-live/middleeast-live-768.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-release/asia-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-release/asia-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-release/asia-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-release/asia-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-release/asia-768.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-release/asia-768.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-release/globewatch-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-release/globewatch-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-release/globewatch-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-release/globewatch-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-release/globewatch-768.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-release/globewatch-768.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-release/middleeast-1024.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-release/middleeast-1024.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-release/middleeast-1440.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-release/middleeast-1440.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@.qa/live-suite-release/middleeast-768.png",
+      "rule": "heavy-image",
+      "file": ".qa/live-suite-release/middleeast-768.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@docs/hero-banner.png",
+      "rule": "heavy-image",
+      "file": "docs/hero-banner.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@public/axiom-logo.png",
+      "rule": "heavy-image",
+      "file": "public/axiom-logo.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@public/Logo DEPA-01.jpg",
+      "rule": "heavy-image",
+      "file": "public/Logo DEPA-01.jpg",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "heavy-image@public/mdes.png",
+      "rule": "heavy-image",
+      "file": "public/mdes.png",
+      "severity": "P2",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/AcledAnalytics.jsx",
+      "rule": "index-key",
+      "file": "src/components/AcledAnalytics.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/ArmsDefensePanel.jsx",
+      "rule": "index-key",
+      "file": "src/components/ArmsDefensePanel.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/CrisisRadioPanel.jsx",
+      "rule": "index-key",
+      "file": "src/components/CrisisRadioPanel.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/HormuzTracker.jsx",
+      "rule": "index-key",
+      "file": "src/components/HormuzTracker.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/InternationalResponsePanel.jsx",
+      "rule": "index-key",
+      "file": "src/components/InternationalResponsePanel.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/LegalModal.jsx",
+      "rule": "index-key",
+      "file": "src/components/LegalModal.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/LiveTVPanel.jsx",
+      "rule": "index-key",
+      "file": "src/components/LiveTVPanel.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/MarketRadarPanel.jsx",
+      "rule": "index-key",
+      "file": "src/components/MarketRadarPanel.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/NuclearTrackerPanel.jsx",
+      "rule": "index-key",
+      "file": "src/components/NuclearTrackerPanel.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/RefugeePanel.jsx",
+      "rule": "index-key",
+      "file": "src/components/RefugeePanel.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/RegionalNewsPanel.jsx",
+      "rule": "index-key",
+      "file": "src/components/RegionalNewsPanel.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/SanctionsPanel.jsx",
+      "rule": "index-key",
+      "file": "src/components/SanctionsPanel.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/SkeletonLoader.jsx",
+      "rule": "index-key",
+      "file": "src/components/SkeletonLoader.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/ThailandBorderConflictTracker.jsx",
+      "rule": "index-key",
+      "file": "src/components/ThailandBorderConflictTracker.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "index-key@src/components/ThailandOilShipmentTracker.jsx",
+      "rule": "index-key",
+      "file": "src/components/ThailandOilShipmentTracker.jsx",
+      "severity": "P1",
+      "scope": "file"
+    },
+    {
+      "key": "z-index-guess@src/styles/index.css",
+      "rule": "z-index-guess",
+      "file": "src/styles/index.css",
+      "severity": "P1",
+      "scope": "file"
+    }
+  ]
+}
