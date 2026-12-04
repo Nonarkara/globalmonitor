@@ -74,6 +74,73 @@ function genericPromises(ctx) {
       const key = sentence.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
       out.push({ line: lineAt(ctx.text, seg.i), detail: sentence, phrase: m[0], sentence, why: p.why });
       if (out.length >= 3) return out;
+    }  }
+  return out;
+}
+
+// ── Writing-law detectors (REVIEW). Both quote the sentence and stop.
+// The passive is a camera angle, not a defect: it is only a question when the
+// outcome is stated and the cause is not, so the reader must imagine an effect
+// with no cause. Actor given ("your request was submitted") → not flagged.
+// The zombie noun is a verb that lost its spine: "the implementation of X"
+// hides whoever implements X. Both are questions for a reader, never a score.
+const PROCESS_PARTICIPLES = new Set([
+  "processed","handled","updated","created","generated","validated","verified","submitted",
+  "performed","executed","transmitted","transferred","deleted","removed","added","sent",
+  "received","accepted","rejected","completed","obtained","acquired","assigned","scheduled",
+  "presented","formatted","converted","calculated","selected","identified","determined",
+  "established","introduced","distributed","registered","compiled","rendered","launched",
+  "saved","stored","loaded","applied","configured","installed","deployed","prepared",
+  "reviewed","collected","monitored","tracked","printed","signed","approved","cancelled",
+  "resolved","reported","published","produced","delivered","changed","improved","required",
+  "expected","considered","blocked","discarded","released","dispatched","emitted","consumed",
+  "expired","revoked","rotated","encrypted","decrypted","sanitized","normalized","uploaded",
+  "downloaded","refreshed","synced","queued","scheduled","activated","deactivated","aborted",
+]);
+const ACTOR_HINT = /\b(?:you|your|yours|we|our|ours|us|i|me|my)\b/i;
+const PASSIVE_RE = /\b(?:is|are|was|were|be|been|being)\s+(?:not\s+|also\s+|already\s+|just\s+|only\s+|then\s+|never\s+|always\s+)?([a-z]{3,}(?:ed|en|ne|wn|pt|sk|t))\b/gi;
+const PROCESS_NOUNS = new Set([
+  "implementation","configuration","installation","deployment","generation","calculation",
+  "evaluation","verification","validation","processing","transformation","optimization",
+  "initialization","registration","integration","migration","transmission","execution",
+  "creation","removal","addition","upgrade","modification","notification","presentation",
+  "submission","activation","revocation","termination","synchronization","allocation",
+  "aggregation","normalization","sanitization","encryption","decryption","authorization",
+  "authentication","identification","reservation","usage","replacement","adjustment",
+]);
+const ZOMBIE_RE = /\b(?:the|a|an|each|every|any)\s+([a-z]{4,}(?:tion|sion|ment|ance|ence|ity|ness|ization|isation|ship|age|ure))\s+of\b/gi;
+
+// A passive with no agent in the sentence. REVIEW: quote it, ask who did it.
+function agentlessPassives(ctx) {
+  const ranges = quoteRanges(ctx.text); const out = []; const seen = new Set();
+  for (const seg of textSegments(ctx)) {
+    if (inQuotes(ranges, seg.i)) continue;
+    for (const m of matches(seg.s, PASSIVE_RE)) {
+      const word = m[1].toLowerCase();
+      if (!PROCESS_PARTICIPLES.has(word)) continue;
+      const sentence = sentenceAt(seg.s, m.index);
+      if (ACTOR_HINT.test(sentence)) continue;      // the reader is the actor
+      if (/\bby\b/i.test(sentence)) continue;        // the agent is named
+      const key = sentence.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
+      out.push({ line: lineAt(ctx.text, seg.i), detail: sentence.slice(0, 180), phrase: m[0], sentence });
+      if (out.length >= 3) return out;
+    }
+  }
+  return out;
+}
+
+// A process noun hiding its verb: "the implementation of X" names no actor.
+function zombieNouns(ctx) {
+  const ranges = quoteRanges(ctx.text); const out = []; const seen = new Set();
+  for (const seg of textSegments(ctx)) {
+    if (inQuotes(ranges, seg.i)) continue;
+    for (const m of matches(seg.s, ZOMBIE_RE)) {
+      const word = m[1].toLowerCase();
+      if (!PROCESS_NOUNS.has(word)) continue;
+      const sentence = sentenceAt(seg.s, m.index);
+      const key = sentence.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
+      out.push({ line: lineAt(ctx.text, seg.i), detail: sentence.slice(0, 180), phrase: m[0], sentence });
+      if (out.length >= 3) return out;
     }
   }
   return out;
@@ -173,6 +240,10 @@ export const RULES = [
     file: (ctx) => { const re = /\b(seamless(?:ly)?|supercharg\w*|unlock (?:the|your)\b|revolutioni[sz]\w*|elevate your|empower(?:s|ing)? (?:you|teams|your)|effortless(?:ly)?|cutting[- ]edge|next[- ]gen(?:eration)?|game[- ]chang\w*|world[- ]class|best[- ]in[- ]class|all[- ]in[- ]one|to the next level|harness the power|unleash\w*|blazing(?:ly)?[- ]fast|in (?:just )?seconds)\b/gi; const ranges = quoteRanges(ctx.text); const out = []; const seen = new Set(); for (const s of textSegments(ctx)) { if (inQuotes(ranges, s.i)) continue; for (const m of matches(s.s, re)) { const sentence = sentenceAt(s.s, m.index); const key = sentence.toLowerCase(); if (seen.has(key)) continue; seen.add(key); out.push({ line: lineAt(ctx.text, s.i), detail: m[1], phrase: m[0], sentence }); if (out.length >= 8) return out; } } return out; } },
   { id: "generic-promise", sev: "P2", cat: "copy", kinds: ["markup", "script"], review: true, title: "Empty promise with no subject and no number (a world of colour, a journey, a future that is here)", fix: "Do not rewrite this automatically. Quote the sentence, say what it promises without a subject or a number, and propose the smallest edit that names the real thing. Do not invent a number.", keep: "A quotation (blockquote or q), or a phrase or marker listed in STYLE.md → Protected voice or Allow → phrase. One ordinary word is not this rule. The hit is REVIEW: it is not scored and nothing rewrites it.",
     file: (ctx) => genericPromises(ctx) },
+  { id: "agentless-passive", sev: "P2", cat: "copy", kinds: ["markup", "script"], review: true, title: "Passive with no actor (the outcome is stated, the cause is not)", fix: "Do not rewrite this automatically. Quote the sentence, ask who did it, and if the reader needs to know, name them. The passive is a camera angle: it is only a question when the cause is missing. When the actor is the reader ('your request was sent') the sentence stays.", keep: "A quotation (blockquote or q), or a phrase or marker listed in STYLE.md → Protected voice or Allow → phrase. The hit is REVIEW: it is not scored and nothing rewrites it.",
+    file: (ctx) => agentlessPassives(ctx) },
+  { id: "zombie-noun", sev: "P2", cat: "copy", kinds: ["markup", "script"], review: true, title: "Process noun hiding its verb (the implementation of X names nobody who implements X)", fix: "Do not rewrite this automatically. Quote the phrase and find the verb inside it: whoever implements, configures, deploys or validates is the actor, and naming them makes the sentence shorter. Sometimes the noun form is right; then it stays.", keep: "A quotation (blockquote or q), or a phrase or marker listed in STYLE.md → Protected voice or Allow → phrase. The hit is REVIEW: it is not scored and nothing rewrites it.",
+    file: (ctx) => zombieNouns(ctx) },
   { id: "fake-proof", sev: "P1", cat: "copy", kinds: ["markup", "script"], title: "Fake social proof or round-number stats (Trusted by 10,000+ teams, 99.9% uptime, ★★★★★)", fix: "Real numbers with date and source, or nothing.", keep: "The number is real and sourced on the page. A quotation (blockquote or q) is not flagged.",
     file: (ctx) => { const re = /trusted by\s+(?:over\s+)?[\d,.]+\s*[km]?\+?|\b[\d,.]+[km]?\+\s+(?:happy\s+)?(?:users|teams|customers|companies|developers|businesses)\b|99\.9+%\s+uptime|★★★★★|join (?:thousands|millions) of/i; const ranges = quoteRanges(ctx.text); for (const s of textSegments(ctx)) { if (inQuotes(ranges, s.i)) continue; const m = s.s.match(re); if (m) return [{ line: lineAt(ctx.text, s.i), detail: m[0], phrase: m[0], sentence: sentenceAt(s.s, m.index) }]; } return []; } },
   { id: "generic-cta", sev: "P2", cat: "copy", kinds: ["markup", "script"], title: "Generic button labels (Get Started, Learn More, Click Here, Submit)", fix: "Verb + object: 'Check my street', 'Download the CSV'.", keep: "",
@@ -204,6 +275,22 @@ export const RULES = [
     project: (p) => { const loaded = new Set(); const all = p.files.filter((f) => f.kind !== "other"); for (const f of all) { for (const m of matches(f.text, /@font-face\s*\{[^}]*font-family\s*:\s*["']?([^"';}]+)/gi)) loaded.add(m[1].trim().toLowerCase()); for (const m of matches(f.text, /family=([^&"')\s]+)/g)) for (const fam of decodeURIComponent(m[1]).split("|")) loaded.add(fam.split(":")[0].replace(/\+/g, " ").trim().toLowerCase()); for (const m of matches(f.text, /@fontsource(?:-variable)?\/([\w-]+)/g)) loaded.add(m[1].replace(/-/g, " ").toLowerCase()); for (const d of fontDecls(f)) if (d.loaded) loaded.add(d.family); } if (p.fontFiles) for (const n of p.fontFiles) loaded.add(n); const out = []; const seen = new Set(); for (const f of all) for (const d of fontDecls(f)) { const fam = d.family; if (SYSTEM.has(fam) || DEFAULT_FONTS.includes(fam) || loaded.has(fam) || seen.has(fam) || [...loaded].some((l) => l.replace(/\s/g, "") === fam.replace(/\s/g, "") || (p.fontFiles || []).some((x) => x.includes(fam.replace(/\s/g, ""))))) continue; seen.add(fam); out.push({ rel: f.rel, line: lineAt(f.text, d.i), detail: fam, font: fam }); if (out.length >= 3) break; } return out; } },
   { id: "heavy-image", sev: "P2", cat: "speed", kinds: ["other"], title: "Image over 500 KB shipped as-is", fix: "Resize to the largest displayed size and serve AVIF/WebP; set width/height.", keep: "A full-resolution download the reader asked for.",
     file: (ctx) => (ctx.size > 500 * 1024 && /\.(png|jpe?g|gif|webp|avif|bmp|tiff?)$/i.test(ctx.rel) ? [{ line: 0, detail: `${Math.round(ctx.size / 1024)} KB` }] : []) },
+
+  // ── From the visual field guide (SP/ST/AX). Every title carries the pattern id so a
+  // finding can be cited. What is written here is what a machine can decide; everything
+  // else in the guide is judged by eye and is not a rule.
+  { id: "memorised-gradient", sev: "P0", cat: "colour", kinds: ["css", "markup", "script"], title: "The memorised gradient #667eea→#764ba2 (ST-01: the strongest single tell)", fix: "One flat brand colour from the subject's world. A gradient only with a job (photo veil, data ramp).", keep: "It is your brand gradient, named in STYLE.md.",
+    file: (ctx) => { const out = []; for (const m of matches(ctx.text, /#667eea\b/gi)) out.push({ line: lineAt(ctx.text, m.index), detail: "#667eea" }); for (const m of matches(ctx.text, /#764ba2\b/gi)) out.push({ line: lineAt(ctx.text, m.index), detail: "#764ba2" }); return out.slice(0, 3); } },
+  { id: "grid-span-overflow", sev: "P1", cat: "layout", kinds: ["markup", "script"], title: "A grid child spans more tracks than the grid has (SP-07: the blowout)", fix: "Span within the track count, or grid-template-columns:repeat(n,minmax(0,1fr)) so a wide child cannot push the track out.", keep: "",
+    file: (ctx) => { const grids = new Set(); for (const m of matches(ctx.text, /\bgrid-cols-(\d{1,2})\b/g)) grids.add(+m[1]); const out = []; for (const m of matches(ctx.text, /\bcol-span-(\d{1,2})\b/g)) { const s = +m[1]; const max = grids.size === 1 ? [...grids][0] : 12; if (s > max) out.push({ line: lineAt(ctx.text, m.index), detail: `col-span-${s} in a grid-cols-${max}` }); } for (const m of matches(ctx.text, /grid-column\s*:\s*(\d{1,2})\s*\/\s*(\d{1,2})/gi)) if (+m[2] > 12) out.push({ line: lineAt(ctx.text, m.index), detail: `grid-column ${m[1]}/${m[2]}` }); return out.slice(0, 3); } },
+  { id: "z-index-guess", sev: "P1", cat: "layout", kinds: ["css", "markup", "script"], title: "A z-index invented instead of taken from a scale (SP-05)", fix: "One scale: base 0 · raised 10 · sticky 100 · overlay 1000 · modal 1100 · toast 1200. Nothing above the toast layer.", keep: "",
+    file: (ctx) => { const out = []; for (const m of matches(ctx.text, /z-index\s*:\s*(\d{2,5})\b/gi)) if (+m[1] >= 1000 && ![1000, 1100, 1200].includes(+m[1])) out.push({ line: lineAt(ctx.text, m.index), detail: `z-index: ${m[1]}` }); for (const m of matches(ctx.text, /\bz-\[(\d{2,5})\]/g)) if (+m[1] >= 1000 && ![1000, 1100, 1200].includes(+m[1])) out.push({ line: lineAt(ctx.text, m.index), detail: `z-[${m[1]}]` }); return out.slice(0, 3); } },
+  { id: "index-key", sev: "P1", cat: "layout", kinds: ["markup", "script"], title: "A list keyed by its index (SP-03 class: the row that carries the wrong state after a reorder)", fix: "Key by a stable id from the data. An index key makes a reordered or filtered list carry the wrong item's state.", keep: "A static list that never reorders and holds no per-item state.",
+    file: (ctx) => first(ctx, /\bkey\s*=\s*\{\s*(?:i|idx|index|itemIndex|rowIndex)\s*\}/) },
+  { id: "safe-area-missing", sev: "P1", cat: "a11y", kinds: ["markup", "css", "script"], scope: "project", title: "viewport-fit=cover with no safe-area compensation (SP-16: the bar under the home indicator)", fix: "Pad fixed bars by env(safe-area-inset-bottom) and keep content clear of env(safe-area-inset-top).", keep: "",
+    project: (p) => { const all = p.files.filter((f) => f.kind !== "other"); const covers = all.filter((f) => /viewport-fit\s*=\s*cover/i.test(f.text)); if (!covers.length) return []; if (all.some((f) => /env\(\s*safe-area-inset/i.test(f.text))) return []; const f = covers[0]; const m = f.text.match(/viewport-fit\s*=\s*cover/i); return [{ rel: f.rel, line: lineAt(f.text, m.index), detail: "viewport-fit=cover, no env(safe-area-inset-*) anywhere" }]; } },
+  { id: "hero-pill-badge", sev: "P2", cat: "copy", kinds: ["markup", "script"], title: "A pill badge above the headline (ST-12: 'Introducing…', 'New: AI-powered')", fix: "Delete it. A badge earns its line only when it carries real, dated news. A single tell is a question; a stack of tells is the template.", keep: "",
+    file: (ctx) => { const t = visibleText(ctx); const h1 = t.search(/<h1\b/i); if (h1 < 0) return []; const before = t.slice(0, h1); const re = /<(\w+)\b[^>]*class(?:Name)?\s*=\s*["'`]([^"'`]*\brounded-full\b[^"'`]*)["'`][^>]*>([\s\S]{0,140}?)<\/\1>/gi; for (const m of matches(before, re)) { const text = m[3].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(); if (text && /\b(introduc\w*|new\b|now available|now live|ai-?powered|beta\b|coming soon|just launched)\b/i.test(text)) return [{ line: lineAt(ctx.text, m.index), detail: text.slice(0, 50) }]; } return []; } },
 ];
 
 export const SEV_POINTS = { P0: 3, P1: 2, P2: 1 };

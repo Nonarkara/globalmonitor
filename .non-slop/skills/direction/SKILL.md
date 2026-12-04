@@ -38,6 +38,10 @@ Then **review the plan against the defaults.** For each decision ask: would I ha
 
 Semantic colours (`--ink`, `--ground`, `--accent`, `--danger`, data domains), spacing scale (4/8-based), type scale (≤8 sizes, a stated ratio), one radius system (one radius, or none), shadow policy (≤3 per screen, only for things that float), states for every control (hover, focus-visible, active, disabled, loading, empty, error), breakpoints (start narrow: 320, 390, 1024, 1440), motion (≤250 ms, transform/opacity, `prefers-reduced-motion`). Contrast is checked on every real background (WCAG AA: 4.5:1 text, 3:1 large text and UI). If the colour work uses Palette, keep its roles and unequal proportions and check colour-vision deficiency in its preview.
 
+**Every region needs a job.** Space must support reading, grouping, comparison, orientation, interaction, or deliberate emphasis — otherwise it is spatial hallucination and it goes. This is decided here, at the direction stage, not discovered later by the reviewer: a chart gets the space to read, a label gets the width of its label, a bar fits what it holds. Empty space may push the eye; filling it is not the repair. `skills/spatial-hallucination/`.
+
+**Glance and the break.** Name the heaviest visual and the exit where the headline sits. The display title is unapologetically larger than body; 16px to 20px is not a hierarchy. Colour for the view is a quiet ground and at most two saturated accents, each with a job (a data colour spends an accent). Motion, when the brief includes it: steep easing, skeleton then content, a hard cut. `prefers-reduced-motion` stays mandatory. A rotated or overlapping layout names its grid (column, modular, axial or radial) and keeps biggest header, biggest visual, biggest text obvious.
+
 ## Step 5. Pick a preset
 
 Presets set defaults for the brief. STYLE.md and the brief override them.
@@ -71,3 +75,7 @@ Paraphrased from Harsh Vijay, *11 Website Design Best Practices To Follow In 202
 11. Change one thing at a time and watch what people do; don't invent an A/B winner from a handful of sessions.
 
 Not adopted: the article's conversion-first framing, its "powerful action verbs" advice and its statistics. A reading or operating surface doesn't need a sales CTA.
+
+## Spatial relationships
+
+For image scale, placement, narrative scenes, overlays or unexplained gaps, read [Anti-spatial-hallucination](../../ANTI-SPATIAL-HALLUCINATION.md). Check image role, semantic proximity and responsive fallback; do not treat a scanner score as narrative or overlay-legibility proof.
