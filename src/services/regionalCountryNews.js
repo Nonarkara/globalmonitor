@@ -1,13 +1,13 @@
 /**
  * Per-country / per-province news fetcher.
  *
- * Uses the same CORS-proxy fallback chain as RegionalNewsPanel
- * (allorigins → codetabs → corsproxy.io) so a single proxy outage
- * doesn't kill the feed. Returns parsed RSS items keyed by country code.
+ * Prefers the backend, then the same-origin /api/proxy relay, then the
+ * public CORS relays (allorigins → codetabs → corsproxy.io). Returns parsed
+ * RSS items keyed by country code.
  */
 
 import { ASEAN_NEWS_QUERIES, THAI_NEWS_QUERIES } from '../data/regions.js';
-import { fetchBackendJson } from './backendClient.js';
+import { API_BASE_URL, fetchBackendJson } from './backendClient.js';
 
 /** Try the backend Supabase-backed endpoint first. Returns null on failure
  *  so callers can fall back to the direct Google News + CORS proxy chain. */
@@ -55,6 +55,8 @@ const fetchViaProxyChain = async (rssUrl) => {
     const encoded = encodeURIComponent(fresh);
 
     const proxies = [
+        { url: `${API_BASE_URL}/api/proxy/get?url=${encoded}`, extract: async (res) => (await res.json())?.contents },
+        { url: `${API_BASE_URL}/api/proxy/raw?url=${encoded}`, extract: async (res) => res.text() },
         { url: `https://api.allorigins.win/get?url=${encoded}`, extract: async (res) => (await res.json())?.contents },
         { url: `https://api.codetabs.com/v1/proxy?quest=${encoded}`, extract: async (res) => res.text() },
         { url: `https://corsproxy.io/?url=${encoded}`, extract: async (res) => res.text() }

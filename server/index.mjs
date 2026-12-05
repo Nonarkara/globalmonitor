@@ -31,6 +31,7 @@ import { searchStacScenes } from './lib/stacCatalog.mjs';
 import { searchPlanetaryComputer } from './lib/planetaryComputer.mjs';
 import { listPresets as listEvalscriptPresets } from './lib/evalscripts.mjs';
 import { probeCog, isAllowedCogUrl } from './lib/cogReader.mjs';
+import { handleFeedProxyRequest } from './lib/feedProxy.mjs';
 import { recordToSheets, recordEscalation, getRecordingHealth } from './lib/sheetsRecorder.mjs';
 import { ingestRegionalNews } from './lib/regionalNewsIngest.mjs';
 import { startAisStream, startVesselFinderRefresh, getVesselsGeoJson, getVesselsGeoJsonForTheater } from './lib/aisVessels.mjs';
@@ -214,6 +215,28 @@ const server = http.createServer(async (request, response) => {
     const sourceIds = parseSourceIds(url.searchParams);
 
     try {
+        // Same relay as the Pages function. The Fly app that used to serve
+        // this is retired; do not point clients back at globalmonitor.fly.dev.
+        if (url.pathname === '/api/proxy/get' || url.pathname === '/api/proxy/raw') {
+            const proto = request.headers['x-forwarded-proto'] || 'http';
+            const hostHeader = request.headers.host || `127.0.0.1:${PORT}`;
+            const headers = new Headers();
+            if (typeof request.headers.origin === 'string' && request.headers.origin) {
+                headers.set('origin', request.headers.origin);
+            }
+            const proxied = await handleFeedProxyRequest(new Request(`${proto}://${hostHeader}${request.url}`, {
+                method: 'GET',
+                headers,
+            }));
+            const outHeaders = {};
+            proxied.headers.forEach((value, key) => {
+                outHeaders[key] = value;
+            });
+            response.writeHead(proxied.status, outHeaders);
+            response.end(Buffer.from(await proxied.arrayBuffer()));
+            return;
+        }
+
         if (url.pathname === '/api/sheets-health') {
             json(response, 200, getRecordingHealth(), { status: 'live', updatedAt: new Date().toISOString(), cache: 'miss' });
             return;

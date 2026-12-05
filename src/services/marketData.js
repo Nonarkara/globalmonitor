@@ -1,8 +1,11 @@
 import axios from 'axios';
-import { fetchBackendJson } from './backendClient.js';
+import { API_BASE_URL, fetchBackendJson } from './backendClient.js';
 
 const CRYPTO_SYMBOLS = ['BTCUSDT', 'ETHUSDT'];
+// Same-origin relay first (Pages function / local API). The public relays
+// remain only if that route is unreachable, such as a static GitHub Pages copy.
 const YAHOO_PROXIES = [
+    `${API_BASE_URL}/api/proxy/raw?url=`,
     'https://api.allorigins.win/raw?url=',
     'https://api.codetabs.com/v1/proxy?quest=',
     'https://corsproxy.io/?url=',
@@ -104,7 +107,7 @@ export const fetchMarketRadar = async () => {
         console.warn('Crypto API failed', error.message);
     }
 
-    // 2. Commodities + Stock Indices (Yahoo Finance via allorigins proxy)
+    // 2. Commodities + Stock Indices (Yahoo Finance via the same-origin relay)
     const yahooPromises = YAHOO_SYMBOLS.map(async ({ symbol, label }) => {
         try {
             const quote = await fetchYahooQuote(symbol);

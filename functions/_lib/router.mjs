@@ -30,6 +30,7 @@ import { fetchLatestSar } from '../../server/lib/sarScenes.mjs';
 import { searchPlanetaryComputer } from '../../server/lib/planetaryComputer.mjs';
 import { listPresets as listEvalscriptPresets } from '../../server/lib/evalscripts.mjs';
 import { probeCog, isAllowedCogUrl } from '../../server/lib/cogReader.mjs';
+import { handleFeedProxyRequest } from '../../server/lib/feedProxy.mjs';
 import { ingestRegionalNews, fetchArbitraryRssQuery } from '../../server/lib/regionalNewsIngest.mjs';
 import { getRainviewerRadarTilesWorker as getRainviewerRadarTiles } from './rainviewerWorker.mjs';
 import {
@@ -99,6 +100,13 @@ export async function handleApiRequest(request, env, next) {
     const cache = getSharedCache();
 
     try {
+        // Feed relay. Same paths the retired Fly app served at
+        // globalmonitor.fly.dev/api/proxy/{get,raw}. Allowlist lives in
+        // server/lib/feedProxy.mjs — this must not become an open proxy.
+        if (url.pathname === '/api/proxy/get' || url.pathname === '/api/proxy/raw') {
+            return handleFeedProxyRequest(request);
+        }
+
         if (url.pathname === '/api/health') {
             return jsonResponse({
                 ok: true,
