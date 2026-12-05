@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || '';
+// Empty in every Pages build, so /api/* — including /api/proxy — stays
+// same-origin. Set only when the API really lives on another host.
+export const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || '';
 
 const attachMeta = (payload, meta) => {
     if (!payload || typeof payload !== 'object') return payload;
