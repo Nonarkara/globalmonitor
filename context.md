@@ -30,7 +30,7 @@ Cursor rule: [.cursor/rules/verify-before-recommend.mdc](.cursor/rules/verify-be
 - **Primary eval (laptop)**: http://localhost:5180 — `npm run dev:stack` (Vite + API proxy). API direct: http://127.0.0.1:4000
 - **Production**: https://asia.nonarkara.org/ (Cloudflare Pages project `asiawatch` — frontend + API)
 - **Legacy static backup**: https://nonarkara.github.io/globalmonitor/ (GitHub Pages)
-- No fallback host. `fly.toml`, `render.yaml` and `Dockerfile` were removed 2026-09-03 — dead since the Cloudflare move, and a stale deploy config is a trap for the next deploy.
+- No fallback host. `fly.toml`, `render.yaml` and `Dockerfile` were removed 2026-09-03 — dead since the Cloudflare move, and a stale deploy config is a trap for the next deploy. The old Fly process also exposed an open `GET /api/proxy/{get,raw}` relay. That relay now lives at same-origin `/api/proxy/*` (Pages Function + `server/index.mjs`). Do not point `VITE_API_BASE_URL` at `globalmonitor.fly.dev`.
 
 ## Local dev (one command)
 ```bash
