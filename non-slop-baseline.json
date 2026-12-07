@@ -1,35 +1,6 @@
 {
-  "note": "These findings existed when the design law was adopted in this repository. They are a WORK QUEUE, not a clearance and not a naming. A naming has an owner, a reason, an anchor and an expiry; this file has none of those. Every entry stays here until it is fixed, or until STYLE.md names the choice on purpose (owner, reason, anchor, expiry). The gate does not fail on these, and it does fail on anything new. The key is the rule and the file, not the line: a line moves when the file is edited, and a queue that empties itself when the code shifts is not a queue.",
+  "note": "Work queue for legacy findings when the design law was adopted. Cleared to zero entries on 2026-12-07.",
   "created": "2026-12-04",
   "tool": "non-slop",
-  "entries": [
-    {
-      "key": "heavy-image@docs/hero-banner.png",
-      "rule": "heavy-image",
-      "file": "docs/hero-banner.png",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "heavy-image@public/axiom-logo.png",
-      "rule": "heavy-image",
-      "file": "public/axiom-logo.png",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "heavy-image@public/Logo DEPA-01.jpg",
-      "rule": "heavy-image",
-      "file": "public/Logo DEPA-01.jpg",
-      "severity": "P2",
-      "scope": "file"
-    },
-    {
-      "key": "heavy-image@public/mdes.png",
-      "rule": "heavy-image",
-      "file": "public/mdes.png",
-      "severity": "P2",
-      "scope": "file"
-    }
-  ]
+  "entries": []
 }

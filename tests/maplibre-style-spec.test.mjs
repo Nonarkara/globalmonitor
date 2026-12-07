@@ -169,7 +169,6 @@ const evaluateObject = (literal, constArrays = new Map(), depth = 0) => {
             }
         }
     });
-    // eslint-disable-next-line no-new-func
     const fn = new Function('__scope', `with (__scope) { return (${literal}); }`);
     return fn(scope);
 };

@@ -93,8 +93,7 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
             <div className="panel-header" style={{
                 display: 'flex', alignItems: 'center', gap: '6px',
                 paddingBottom: '5px', marginBottom: '6px',
-                borderBottom: '1px solid var(--line)',
-                borderLeft: '2px solid var(--accent-cyan)', paddingLeft: '8px'
+                borderBottom: '1px solid var(--line)'
             }}>
                 <Activity size={12} style={{ color: 'var(--accent-cyan)' }} />
                 <span style={{ fontSize: 'var(--type-micro)', fontWeight: 700, letterSpacing: '1.2px', textTransform: 'uppercase', color: 'var(--ink)' }}>Media Sentiment</span>
@@ -117,8 +116,7 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
             <div className="panel-header" style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 paddingBottom: '5px', marginBottom: '5px',
-                borderBottom: '1px solid var(--line)',
-                borderLeft: '2px solid #006eb8', paddingLeft: '8px'
+                borderBottom: '1px solid var(--line)'
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Activity size={12} style={{ color: '#006eb8' }} />
@@ -175,12 +173,14 @@ const SentimentChart = ({ viewMode = 'middleeast' }) => {
                     </circle>
 
                     {/* Labels */}
-                    <text x={W - PAD} y={PAD + 5} textAnchor="end" fill="rgba(34,197,94,0.4)" fontSize="4" fontFamily="var(--font-mono)">+positive</text>
-                    <text x={W - PAD} y={H - PAD} textAnchor="end" fill="rgba(239,68,68,0.4)" fontSize="4" fontFamily="var(--font-mono)">-negative</text>
+                    <text x={W - PAD} y={PAD + 5} textAnchor="end" fill="#1a7444" fillOpacity="0.65" fontSize="4" fontFamily="var(--font-mono)">+positive</text>
+                    <text x={W - PAD} y={H - PAD} textAnchor="end" fill="#a72144" fillOpacity="0.65" fontSize="4" fontFamily="var(--font-mono)">-negative</text>
                 </svg>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', marginTop: '3px' }}>
-                    <span style={CAPTION_STYLE}>GDELT tone · {windowCaption}</span>
+                    <span style={CAPTION_STYLE}>
+                        {isSample ? 'Tone · sample' : 'GDELT tone'}{isStale ? ' · stale' : ''} · {windowCaption}
+                    </span>
                     <span style={CAPTION_STYLE}>avg: {avg.toFixed(1)}</span>
                 </div>
                 {data?.query && (

@@ -16,7 +16,7 @@ import { computeEscalation } from '../../server/lib/escalation.mjs';
 import { computeStrikeStats } from '../../server/lib/strikeStats.mjs';
 import { fetchHumanitarianPayload } from '../../server/lib/humanitarian.mjs';
 import { computeInfrastructureStatus } from '../../server/lib/infrastructure.mjs';
-import { fetchGdeltSentiment } from '../../server/lib/gdelt.mjs';
+import { fetchGdeltSentiment, GdeltUnavailable } from '../../server/lib/gdelt.mjs';
 import { fetchFlightsPayload } from '../../server/lib/flights.mjs';
 import { fetchLiveMilitaryFlights, MIL_CACHE_TTL_MS } from '../../server/lib/militaryFlights.mjs';
 import { FLIGHTS_CACHE_TTL_MS } from '../../server/lib/airplanesLive.mjs';
@@ -446,24 +446,23 @@ export async function handleApiRequest(request, env, next) {
                     (p) => Array.isArray(p?.timeline) && p.timeline.length > 0
                 );
             } catch (err) {
-                // GDELT is rate limited per IP and Cloudflare's egress is
-                // shared, so this fails routinely. A 500 told the client
-                // "the endpoint is broken"; the truth is "the upstream
-                // reading is unavailable right now". Say that, with 200 and
-                // an empty timeline the panel can render honestly.
+                const reason = err instanceof GdeltUnavailable ? err.reason : 'unavailable';
+                const retryAfter = err instanceof GdeltUnavailable ? err.retryAfter : 30;
                 console.error('sentiment unavailable:', err.message);
                 return jsonResponse(
                     {
                         timeline: [],
                         query: null,
                         fetchedAt: null,
+                        reason,
+                        retry_after: retryAfter,
                         note: 'GDELT tone timeline unavailable — upstream rate limit or timeout.'
                     },
-                    200,
+                    503,
                     {
-                        status: 'stale',
-                        source: 'gdelt-unavailable',
-                        updatedAt: new Date().toISOString(),
+                        status: 'unavailable',
+                        source: 'gdelt',
+                        updatedAt: '',
                         cache: 'miss'
                     }
                 );

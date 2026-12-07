@@ -83,7 +83,7 @@ class ErrorBoundary extends React.Component {
 
             // Full-page fallback
             return (
-                <div style={{ color: '#a72144', padding: '20px', background: '#050E20', height: '100vh', width: '100vw', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
+                <div style={{ color: '#a72144', padding: '20px', background: 'var(--paper)', height: '100dvh', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
                     <h2 style={{ fontSize: 'var(--type-display)' }}>Something went wrong.</h2>
                     <button
                         onClick={this.handleRetry}

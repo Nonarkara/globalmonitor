@@ -35,5 +35,10 @@ dist-ssr
 .dev.vars
 .netlify/
 
-# non-slop render screenshots
+# non-slop render screenshots & local QA packets
 non-slop-shots/
+slop-out/
+.qa/live-suite-*/
+.qa/nov26-preview/
+scripts/.prod-map-check/
+scripts/.qa-local-gate.mjs

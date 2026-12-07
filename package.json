@@ -10,6 +10,8 @@
     "verify:live": "node scripts/operational-check.mjs",
     "verify:fit": "node scripts/chrome-fit.mjs",
     "verify:history": "node scripts/chrome-history.mjs",
+    "verify:slop": "node tools/slop-check.mjs",
+    "slop:vendor:check": "node tools/vendor-slop-check.mjs --check",
     "prebuild": "npm run design:check && npm run guard",
     "prebuild:pages": "npm run design:check && npm run guard",
     "api": "node server/index.mjs",
@@ -27,7 +29,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "start": "node server/index.mjs",
-    "guard": "node --test tests/truthfulness.test.mjs tests/live-suite-regressions.test.mjs",
+    "guard": "npm run slop:vendor:check && node --test tests/truthfulness.test.mjs tests/live-suite-regressions.test.mjs",
     "check:slop": "node .non-slop/bin/non-slop.mjs scan . --baseline non-slop-baseline.json --fail-on=P1",
     "check": "npm run check:slop"
   },

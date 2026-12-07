@@ -33,6 +33,7 @@ const readLastGoodVessels = (theater) => {
         return withMeta(parsed.data, {
             status: 'stale',
             updatedAt: parsed.lastUpdated || null,
+            source: parsed.source || null,
             cache: 'client-vessel-fallback'
         });
     } catch {
@@ -44,10 +45,11 @@ const writeLastGoodVessels = (theater, payload) => {
     if (typeof window === 'undefined' || !hasVesselFeatures(payload)) return;
 
     try {
-        const updatedAt = payload.__meta?.updatedAt || payload.meta?.fetchedAt || new Date().toISOString();
+        const updatedAt = payload.__meta?.updatedAt ?? null;
         window.localStorage.setItem(`${CLIENT_CACHE_PREFIX}:${theater}`, JSON.stringify({
             data: payload,
-            lastUpdated: updatedAt
+            lastUpdated: updatedAt,
+            source: payload.__meta?.source || payload.meta?.source || null
         }));
     } catch {
         // Keep live response if storage is unavailable.

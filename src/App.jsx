@@ -131,6 +131,8 @@ function App() {
        * A chrome row that lies about itself once a minute is a chrome row
        * that lies. So the row starts whole, every time, and gives things
        * up again in order. */
+      const shell = row.parentElement;
+      if (shell) delete shell.dataset.chromeWrapped;
       row.querySelectorAll('[data-chrome-drop]').forEach(undrop);
       const clocks = [...row.querySelectorAll('[data-chrome-drop="clock"]')];
 
@@ -152,6 +154,7 @@ function App() {
           drop(el);
         }
       }
+      if (shell && row.clientWidth <= 720 && overflows()) shell.dataset.chromeWrapped = 'true';
     };
 
     fit();
@@ -216,6 +219,12 @@ function App() {
   }, [toolsOpen]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobileDrawer, setMobileDrawer] = useState('none');
+  useEscapeKey(sidebarOpen || mobileDrawer !== 'none', () => {
+    const openControl = headerRef.current?.querySelector('[aria-pressed="true"]:is(.map-first-header-layers,.map-first-header-intel,.map-first-header-markets)');
+    setSidebarOpen(false);
+    setMobileDrawer('none');
+    openControl?.focus();
+  });
   const toolsRef = useRef(null);
   useEffect(() => {
     const onDocClick = (e) => {
@@ -338,7 +347,15 @@ function App() {
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const stampPrintDate = () => {
+      const el = document.getElementById('main-content');
+      if (el) el.setAttribute('data-print-date', `${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`);
+    };
+    window.addEventListener('beforeprint', stampPrintDate);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('beforeprint', stampPrintDate);
+    };
   }, [toggleLayer]);
 
   return (
@@ -400,7 +417,7 @@ function App() {
             clocks, theater tabs, controls. The clock is an instrument inside
             that row, not a band above it. */}
         <div className="header-bar grid-panel" ref={headerRef}>
-          {/* Left: Sponsor logos in white pill */}
+          {/* Left: Sponsor marks directly on paper surface (LG-01) */}
           {/* THE MARKS RESERVE THEIR SPACE.
            *
            * A logo with a height and no width is in the layout at ZERO

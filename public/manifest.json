@@ -1,12 +1,12 @@
 {
-  "name": "Global Political Dashboard",
-  "short_name": "GPD",
-  "description": "Real-time geopolitical intelligence monitoring — ACLED, FIRMS, markets, nuclear tracking",
+  "name": "AsiaWatch — Asia Political Dashboard",
+  "short_name": "AsiaWatch",
+  "description": "Real-time Asia geopolitical intelligence — Southeast Asia, East Asia, South Asia, Thailand, and Gulf energy corridors.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#141a24",
-  "theme_color": "#141a24",
-  "orientation": "landscape",
+  "background_color": "#f7f5ef",
+  "theme_color": "#f7f5ef",
+  "orientation": "any",
   "categories": ["news", "politics", "productivity"],
   "icons": [
     {

@@ -3,16 +3,14 @@ import { X, Database, CheckCircle, AlertCircle, Clock, ExternalLink } from 'luci
 import dataSources from '../data/dataSources.json';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useDialogFocus } from '../hooks/useDialogFocus';
-
-const API_BASE = import.meta.env.DEV ? 'http://localhost:4000' : '';
+import { fetchBackendJson } from '../services/backendClient';
 
 const SourceHealthModal = ({ isOpen, onClose }) => {
     const [healthData, setHealthData] = useState(null);
     const dialogRef = useDialogFocus(isOpen);
 
     const fetchHealth = useCallback(() => {
-        fetch(`${API_BASE}/api/health`)
-            .then(r => r.json())
+        fetchBackendJson('/api/health')
             .then(setHealthData)
             .catch(() => setHealthData(null));
     }, []);
@@ -55,7 +53,7 @@ const SourceHealthModal = ({ isOpen, onClose }) => {
         }} onClick={onClose}>
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Data Provenance and Source Health" style={{
                 width: '720px', maxWidth: '95vw', maxHeight: '85vh',
-                background: 'rgba(14, 18, 28, 0.95)',
+                background: 'var(--panel)',
                 backdropFilter: 'none',
                 borderRadius: '0',
                 border: '1px solid var(--line-2)',

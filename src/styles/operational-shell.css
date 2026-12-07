@@ -86,7 +86,7 @@
      max-width keeps the four marks inside the space they were measured in. */
   flex:0 0 auto; width:auto!important; max-width:132px!important;
   display:flex; align-items:center; justify-content:flex-start; gap:6px!important;
-  padding:3px 4px!important; min-height:0!important; overflow:hidden; background:#fff;
+  padding:0!important; min-height:0!important; overflow:hidden; background:transparent;
 }
 .app-container[data-shell="compact"] .header-brand-logo {height:17px!important;max-width:27px!important;object-fit:contain;filter:none!important;}
 .app-container[data-shell="compact"] .header-brand-logo-pmua {height:22px!important;max-width:40px!important;}
@@ -262,7 +262,7 @@
   }
   .app-container[data-shell="compact"] .header-brand-strip {
     flex:0 0 auto!important; width:auto!important; max-width:none!important;
-    padding:0 3px!important; gap:4px!important; background:#fff;
+    padding:0!important; gap:4px!important; background:transparent;
   }
   .app-container[data-shell="compact"] .header-brand-logo {height:12px!important;max-width:21px!important;min-width:0!important;}
   .app-container[data-shell="compact"] .header-brand-logo-pmua {height:15px!important;max-width:26px!important;}
@@ -324,6 +324,30 @@
 @media(max-width:340px) {
   .app-container[data-shell="compact"] .header-brand-strip {display:none!important;}
   .app-container[data-shell="compact"] .header-status {display:none!important;}
+}
+.map-narrow-sources { display: none; }
+@media (max-width:380px), (max-width:720px) and (max-height:700px) {
+  .app-container[data-shell="compact"] { --op-bottom: min(2.75rem, 56px); }
+  .app-container[data-shell="compact"] .map-legend--traffic .map-legend-title { display: none; }
+  .app-container[data-shell="compact"] .map-legend--traffic[data-narrow-open="false"] :is(.map-legend-list, .map-legend-more) { display: none !important; }
+  .map-narrow-sources {
+    display: block;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+}
+@media (max-width:720px) {
+  .app-container[data-shell="compact"][data-chrome-wrapped="true"] { --op-bar: calc(44px + max(44px, 1.875rem)); }
+  .app-container[data-shell="compact"][data-chrome-wrapped="true"] .header-bar { flex-wrap: wrap !important; gap: 0 5px !important; }
+  .app-container[data-shell="compact"][data-chrome-wrapped="true"] .header-controls { flex-basis: 100% !important; }
+  /* The copyright line stays with the credits in About instead of floating
+     over the clock and controls at the phone breakpoint. */
+  .app-container[data-shell="compact"]::after { display: none; }
 }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}

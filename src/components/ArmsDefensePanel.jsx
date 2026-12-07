@@ -75,8 +75,8 @@ const ArmsDefensePanel = ({ viewMode = 'middleeast' }) => {
                     {/* Interception rate bar */}
                     <div style={{
                         padding: '4px 8px', marginBottom: '6px',
-                        background: 'rgba(99,102,241,0.06)', borderRadius: '0',
-                        border: '1px solid rgba(99,102,241,0.1)'
+                        background: 'var(--paper)', borderRadius: '0',
+                        border: '1px solid var(--line-2)'
                     }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
                             <span style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-3)', letterSpacing: '0.5px', textTransform: 'uppercase' }}>

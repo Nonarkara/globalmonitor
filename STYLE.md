@@ -462,6 +462,8 @@ quiet.
 - colour #a72144: Wada Red — severity ink and brand anchor
 - rule default-purple in **/regions.js: geographic category data
 - rule purple-gradient in **/tactical-optics.css: user-selected CRT spectral scanlines; never default decoration
+- rule default-font in **/slop-fixture.html: deliberate bad font to prove the browser checker fails; fixture is not shipped
+- rule default-purple in **/truthfulness.test.mjs: broadcaster colour in the test's domain-standard registry, not interface chrome
 
 ## Credits and enforcement
 Non-Slop by Non Arkaraprasertkul, MIT, https://github.com/Nonarkara/Non-Slop .

@@ -1,0 +1,4 @@
+{
+  "note": "Machine-readable allowlist for deliberate choices named in STYLE.md (Field Guide §13.3). Never suppresses S0. S1 waivers require owner, reason, styleAnchor, and unexpired expires date.",
+  "entries": []
+}

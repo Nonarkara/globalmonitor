@@ -59,7 +59,7 @@ const ActivityLogModal = ({ isOpen, onClose }) => {
         }} onClick={onClose}>
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Session Activity Log" style={{
                 width: '640px', maxWidth: '95vw', maxHeight: '80vh',
-                background: 'rgba(14, 18, 28, 0.95)',
+                background: 'var(--panel)',
                 backdropFilter: 'none',
                 borderRadius: '0',
                 border: '1px solid var(--line-2)',

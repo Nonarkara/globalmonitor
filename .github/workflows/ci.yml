@@ -18,11 +18,14 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Install the browser used by the geometry fixtures
+        run: npx --no-install playwright install --with-deps chromium
 
       - name: Test data honesty, traffic data and map safety helpers
         run: npm test
