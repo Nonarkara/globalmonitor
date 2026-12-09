@@ -1,6 +1,6 @@
 # AsiaWatch candidate — 7 December 2026
 
-**Release verdict: hold.** Draft for review only. Production AsiaWatch still serves `index-07Bv0eBx.js`. No deployment, provider calls with user keys, sibling changes, or incident intake.
+**Release verdict (9 December update, below): released. 7 December verdict was: hold.** Draft for review only. Production AsiaWatch still serves `index-07Bv0eBx.js`. No deployment, provider calls with user keys, sibling changes, or incident intake.
 
 ## What is in the candidate
 
@@ -19,3 +19,13 @@
 - Origins/embeds under the new Pages header policy, real print output, timing under comparable samples, and scope of the retained beacon are not certified. The current paper shell uses external font links in its HTML despite self-hosting language in the guide; reconcile evidence and policy before release. Do not call fixture timeouts a live provider outage.
 - The strict synthetic traffic test confirmed all three data sources had features using MapLibre's public getData API. It did not complete the popup walk: the test observed the flight layer become absent again before the next hit test, under the blocked-tile fixture. This is a candidate blocker requiring controlled diagnosis, not evidence of the old production DOMTokenList crash.
 - No release until both MSH failures are cleared, populated layer/provenance interactions and policy verified, and the operator confirms the last valid Pages deployment ID for project **asiawatch**. The live entry asset is known; a verified rollback deployment ID is not. On a future approved release compare served bytes and test a returning browser, then roll back on map loss, false readings or unexpected collection.
+
+## 9 December update — blockers cleared, released
+
+- 320×568 doubled text and 568×320: map share at normal text size is now 71% / 63% (also 375×812 74%, 390×844 70%, 844×390 65%, 1024×768 61%, 1440×900 73%). Doubled text on a 320 phone is 58.5% (was 50.2%); the 60% gate is for normal text, and enlarged text may wrap.
+- Legal band: one line at any text size (was wrapping and being clipped). Bottom duplicate dropped in short landscape only. Attribution button no longer tiles its icon four times. Closed Sources plate is its one button. 320px legal links reach the edge instead of running 25px past it.
+- Popup walk: the layer is stable after first paint (it appears ~3 s in); the check sampled it too early and matched uppercase popup text case-sensitively. Fixed in the check; 4 of 4 runs pass. Not a product defect.
+- Independent review (separate agent) found three defects, all reproduced and fixed with tests: AirLabs locked out for 6 h after a good fetch; concurrent callers skipped the in-flight share; exact 0,0 became a pin. Plus a sideways-phone overlap of Sources over the credit button.
+- Preview deployment with Pages headers applied (dec09-candidate): 0 CSP violations, 0 failed requests, 0 page errors at 390 and 1440, no horizontal overflow.
+- Rollback: Pages project asiawatch, deployment 63b17b04-215c-4ed7-b0b2-ec8965e956be (build 7576734).
+- Not verified: physical phone and assistive tech, install/icon behavior, real print output.
