@@ -375,8 +375,18 @@
 @media (max-height:500px) and (orientation:landscape) {
   .classification-banner-bottom { display: none !important; }
   .app-container[data-shell="compact"] { --op-bottom: 32px; bottom: 0 !important; }
-  .app-container[data-shell="compact"] .legal-footer-links { height: 32px !important; }
-  .app-container[data-shell="compact"] .legal-footer-link { min-height: 32px !important; }
+  .app-container[data-shell="compact"] .legal-footer-links { height: 31px !important; }
+  .app-container[data-shell="compact"] .legal-footer-link { min-height: 31px !important; }
   .app-container[data-shell="compact"] .map-narrow-sources { min-height: 32px; }
-  .app-container[data-shell="compact"] .map-legend--traffic { bottom: 36px !important; }
+  .app-container[data-shell="compact"] .maplibregl-ctrl-attrib { min-height: 32px; padding-right: 36px !important; }
+  .app-container[data-shell="compact"] .maplibregl-ctrl-attrib-button { width: 32px; height: 32px; }
+  .app-container[data-shell="compact"] .map-legend--traffic { bottom: 38px !important; }
+}
+
+/* A 320px phone: three legal links plus the wire's own controls must fit the
+   row, not run 25px past the screen edge where the last link cannot be tapped.
+   Boxes shrink to label plus padding (still 32px tall, 4px+ apart). */
+@media (max-width: 340px) {
+  .app-container[data-shell="compact"] .legal-footer-links { margin-left: 4px; padding-right: 0; gap: 2px; }
+  .app-container[data-shell="compact"] .legal-footer-link { min-width: 32px !important; padding: 0 2px !important; }
 }

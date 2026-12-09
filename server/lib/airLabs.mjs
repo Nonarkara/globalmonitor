@@ -78,6 +78,7 @@ export const airLabsFlightToFeature = (flight) => {
     const lat = observedNumber(flight?.lat);
     if (lon == null || lat == null) return null;
     if (lon < -180 || lon > 180 || lat < -90 || lat > 90) return null;
+    if (lon === 0 && lat === 0) return null; // Null Island: providers send it for 'no position'
 
     const callsign = flight.flight_icao || flight.flight_iata || flight.flight_number
         || flight.reg_number || flight.hex || 'Unknown';
@@ -141,21 +142,22 @@ export const fetchAirLabsFlightsPayload = async (theater = 'global') => {
             nextRefreshAt: new Date(cache.blockedUntil).toISOString(),
         });
     }
-    if (cache.lastAttemptAt && (now - cache.lastAttemptAt) < AIRLABS_ATTEMPT_COOLDOWN_MS) {
-        return emptyPayload(theater, {
-            configured: true,
-            cache: 'attempt-cooldown',
-            error: cache.error || 'cooldown_active',
-            nextRefreshAt: new Date(cache.lastAttemptAt + AIRLABS_ATTEMPT_COOLDOWN_MS).toISOString(),
-        });
-    }
-
     if (inflightPromise) {
         const shared = await inflightPromise;
         return shared?.features?.length ? selectTheater(shared, theater) : emptyPayload(theater, {
             configured: true,
             cache: 'inflight-dedupe',
             error: cache.error || null,
+        });
+    }
+
+    // The cooldown follows a failed or empty attempt. A good fetch renews on its own hourly TTL.
+    if (cache.error && cache.lastAttemptAt && (now - cache.lastAttemptAt) < AIRLABS_ATTEMPT_COOLDOWN_MS) {
+        return emptyPayload(theater, {
+            configured: true,
+            cache: 'attempt-cooldown',
+            error: cache.error || 'cooldown_active',
+            nextRefreshAt: new Date(cache.lastAttemptAt + AIRLABS_ATTEMPT_COOLDOWN_MS).toISOString(),
         });
     }
 
