@@ -361,7 +361,9 @@ try {
     assert.equal(geometry.failed, false);
     assert.equal(geometry.sponsors.length, 4);
     assert.ok(geometry.sponsors.every(Boolean), 'all sponsors load');
-    await page.screenshot({ path: 'non-slop-shots/operational-' + width + '.png' });
+    // The picture is evidence, not an assertion: a slow software-GL capture must not kill the measurements.
+    await page.screenshot({ path: 'non-slop-shots/operational-' + width + '.png', animations: 'disabled', timeout: 120000 })
+        .catch((error) => console.warn('screenshot skipped at ' + width + 'px: ' + error.message.split('\n')[0]));
     for (const [name, selector] of [['layers','.left-sidebar'],['intel','.right-sidebar'],['markets','.bottom-bar']]) {
       const control = page.locator('.map-first-header-' + name).first();
       await control.click();
