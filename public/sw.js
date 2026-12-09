@@ -4,8 +4,8 @@
  * Government offices may have restricted or intermittent connectivity.
  */
 
-const CACHE_NAME = 'asiawatch-v8-20261207-cache-ownership';
-const PRIOR_APP_CACHES = new Set(['gpd-v8-20261019-non-slop', 'asiawatch-v8-20261207-offline-provenance']);
+const CACHE_NAME = 'asiawatch-v8-20261209-axiom-icon';
+const PRIOR_APP_CACHES = new Set(['gpd-v8-20261019-non-slop', 'asiawatch-v8-20261207-offline-provenance', 'asiawatch-v8-20261207-cache-ownership']);
 const PUBLIC_OFFLINE_READS = new Set([
     '/api/ticker', '/api/regional-news', '/api/firms', '/api/wind', '/api/air-quality',
     '/api/humanitarian', '/api/nga-warnings', '/api/quakes', '/api/sentiment',
