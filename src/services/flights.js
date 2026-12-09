@@ -33,6 +33,7 @@ const readLastGoodFlights = (theater) => {
         return withMeta(parsed.data, {
             status: 'stale',
             updatedAt: parsed.lastUpdated || null,
+            source: parsed.source || null,
             cache: 'client-flight-fallback'
         });
     } catch {
@@ -44,10 +45,11 @@ const writeLastGoodFlights = (theater, payload) => {
     if (typeof window === 'undefined' || !hasFlightFeatures(payload)) return;
 
     try {
-        const updatedAt = payload.__meta?.updatedAt || new Date().toISOString();
+        const updatedAt = payload.__meta?.updatedAt ?? null;
         window.localStorage.setItem(`${CLIENT_CACHE_PREFIX}:${theater}`, JSON.stringify({
             data: payload,
-            lastUpdated: updatedAt
+            lastUpdated: updatedAt,
+            source: payload.__meta?.source || payload.meta?.source || null
         }));
     } catch {
         // If storage is unavailable, keep the live response and let the map render.

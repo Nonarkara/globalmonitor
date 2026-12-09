@@ -1,10 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Crosshair, Skull, Zap, Users, ChevronDown, ChevronUp, BarChart3 } from 'lucide-react';
 import { useLiveResource } from '../hooks/useLiveResource';
+import { fetchBackendJson } from '../services/backendClient';
 import DataStatus from './DataStatus';
 import { WAR_START } from '../data/warConstants';
-
-const API_BASE = import.meta.env.DEV ? 'http://localhost:4000' : '';
 
 const KPI = ({ icon, label, value, color, sub }) => (
     <div style={{
@@ -22,8 +21,8 @@ const KPI = ({ icon, label, value, color, sub }) => (
 
 const MiniBar = ({ items, maxVal }) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        {items.map(({ label, count, color }, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+        {items.map(({ label, count, color }) => (
+            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <span style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-3)', width: '55px', textAlign: 'right', flexShrink: 0 }}>{label}</span>
                 <div style={{ flex: 1, height: '6px', background: 'var(--line)', borderRadius: '0', overflow: 'hidden' }}>
                     <div style={{
@@ -57,7 +56,7 @@ const AcledAnalytics = ({ viewMode = 'middleeast' }) => {
     const showTrend = true;
 
     const fetcher = useCallback(() =>
-        fetch(`${API_BASE}/api/acled?theater=${encodeURIComponent(viewMode)}`).then(r => r.json()), [viewMode]);
+        fetchBackendJson('/api/acled', { theater: viewMode }), [viewMode]);
 
     const { data, isLoading, isRefreshing, isStale, error, retryCount, refresh } = useLiveResource(fetcher, {
         cacheKey: `acled-analytics:${viewMode}`,

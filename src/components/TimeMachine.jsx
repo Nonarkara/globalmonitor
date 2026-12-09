@@ -81,7 +81,7 @@ const TimeMachine = ({ onDateChange }) => {
             gap: '8px',
             padding: '6px 14px',
             borderRadius: '0',
-            background: 'rgba(22, 28, 40, 0.85)',
+            background: 'var(--panel)',
             border: '1px solid var(--line-2)',
             backdropFilter: 'none',
             minWidth: '380px'

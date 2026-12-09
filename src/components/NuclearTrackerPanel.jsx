@@ -44,8 +44,8 @@ const NuclearTrackerPanel = ({ onFlyTo }) => {
             <div style={{
                 display: 'flex', gap: '6px', marginBottom: '8px',
                 padding: '6px 8px', borderRadius: '0',
-                background: 'rgba(168,85,247,0.06)',
-                border: '1px solid rgba(168,85,247,0.1)'
+                background: 'var(--paper)',
+                border: '1px solid var(--line-2)'
             }}>
                 <AlertTriangle size={10} style={{ color: 'var(--ink-2)', marginTop: '1px', flexShrink: 0 }} />
                 <div>
@@ -151,8 +151,8 @@ const NuclearTrackerPanel = ({ onFlyTo }) => {
 
             {showTimeline && (
                 <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    {nuclearData.timeline.map((t, i) => (
-                        <div key={i} style={{ display: 'flex', gap: '6px', padding: '2px 0' }}>
+                    {nuclearData.timeline.map((t) => (
+                        <div key={`${t.date}-${t.event}`} style={{ display: 'flex', gap: '6px', padding: '2px 0' }}>
                             <span style={{
                                 fontSize: 'var(--type-micro)', color: 'var(--ink-3)',
                                 fontFamily: 'var(--font-mono)', width: '38px', flexShrink: 0

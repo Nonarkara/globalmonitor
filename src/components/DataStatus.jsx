@@ -96,7 +96,7 @@ const DataStatus = ({
                         style={{
                             ...S.staleBadge,
                             color: 'var(--red)',
-                            background: 'rgba(220,38,38,0.12)'
+                            background: 'var(--paper)'
                         }}
                         role="status"
                         title="Demo or fallback content — not a live observation."

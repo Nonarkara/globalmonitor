@@ -1238,10 +1238,11 @@ const MapContainer = ({
      * and it is not there at all when nothing is hidden. */
     const plateListRef = useRef(null);
     const [plateBelow, setPlateBelow] = useState(0);
+    const [narrowSourcesOpen, setNarrowSourcesOpen] = useState(false);
     const measurePlate = useCallback(() => {
         const list = plateListRef.current;
         const plate = list?.parentElement;
-        if (!list || !plate) return;
+        if (!list || !plate || !list.getClientRects().length) return;
         const rows = Array.from(list.querySelectorAll('.map-legend-item'));
         if (!rows.length) { setPlateBelow(0); return; }
 
@@ -1274,7 +1275,8 @@ const MapContainer = ({
          * depends on the moment it was taken. */
         const ps = getComputedStyle(plate);
         const padY = (parseFloat(ps.paddingTop) || 0) + (parseFloat(ps.paddingBottom) || 0);
-        const head = plate.querySelector('.map-legend-title');
+        const head = Array.from(plate.querySelectorAll('.map-legend-title, .map-narrow-sources'))
+            .find(el => el.getClientRects().length);
         const headH = head
             ? head.getBoundingClientRect().height + (parseFloat(getComputedStyle(head).marginBottom) || 0)
             : 0;
@@ -1379,7 +1381,7 @@ const MapContainer = ({
             if (sizeWatch) sizeWatch.disconnect();
             window.removeEventListener('resize', measurePlate);
         };
-    }, [measurePlate, legendVisible, activeLayers]);
+    }, [measurePlate, legendVisible, activeLayers, narrowSourcesOpen]);
     const prevFlightStatsRef = useRef(null);
     useEffect(() => {
         const next = {
@@ -2956,15 +2958,15 @@ const MapContainer = ({
                                             <div className="traffic-tooltip-header">{header}</div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Altitude</span>
-                                                <span>{Math.round(p.altitude)} m</span>
+                                                <span>{Number.isFinite(p.altitude) ? `${Math.round(p.altitude)} m` : '—'}</span>
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Speed</span>
-                                                <span>{Math.round((p.velocity || 0) * 1.94384)} kt</span>
+                                                <span>{Number.isFinite(p.velocity) ? `${Math.round(p.velocity * 1.94384)} kt` : '—'}</span>
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Heading</span>
-                                                <span>{Math.round(p.heading)}°</span>
+                                                <span>{Number.isFinite(p.heading) ? `${Math.round(p.heading)}°` : '—'}</span>
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Type</span>
@@ -3160,7 +3162,10 @@ const MapContainer = ({
                 HIDDEN is a 196x320 box holding nothing — space with no job.
                 It is rendered when it has something to say. */}
             {legendVisible && (
-            <div className="map-legend map-legend--traffic">
+            <div className="map-legend map-legend--traffic" data-narrow-open={narrowSourcesOpen}>
+                <button type="button" className="map-narrow-sources"
+                    aria-expanded={narrowSourcesOpen} aria-controls="map-source-readings"
+                    onClick={() => setNarrowSourcesOpen(open => !open)}>Sources</button>
                 {/* "SOURCES", not "LIVE TRAFFIC" — an item below may read "2h old".
                     Two voices per row: the reading in the data face, its
                     provenance in the micro face underneath. The number is the
@@ -3170,6 +3175,7 @@ const MapContainer = ({
                     the box the release check measures for hidden content. */}
                 <div
                     className="map-legend-list"
+                    id="map-source-readings"
                     ref={plateListRef}
                     onScroll={measurePlate}
                     aria-live="polite"

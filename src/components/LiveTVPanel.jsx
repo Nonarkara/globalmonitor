@@ -160,13 +160,13 @@ const LiveTVPanel = ({ viewMode = 'middleeast' }) => {
           display: 'flex', justifyContent: 'center', gap: '4px',
           padding: '3px 0 2px'
         }}>
-          {Array.from({ length: totalPages }, (_, i) => (
+          {Array.from({ length: totalPages }, (_, pageNumber) => (
             <button
-              key={i}
-              onClick={() => setPageState({ viewMode, page: i })}
+              key={pageNumber}
+              onClick={() => setPageState({ viewMode, page: pageNumber })}
               style={{
                 width: '12px', height: '3px', borderRadius: '0',
-                background: i === page ? 'var(--ink-2)' : 'var(--line)',
+                background: pageNumber === page ? 'var(--ink-2)' : 'var(--line)',
                 border: 'none', cursor: 'pointer', padding: 0,
                 transition: 'background 0.3s'
               }}

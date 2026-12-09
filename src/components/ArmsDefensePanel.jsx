@@ -75,8 +75,8 @@ const ArmsDefensePanel = ({ viewMode = 'middleeast' }) => {
                     {/* Interception rate bar */}
                     <div style={{
                         padding: '4px 8px', marginBottom: '6px',
-                        background: 'rgba(99,102,241,0.06)', borderRadius: '0',
-                        border: '1px solid rgba(99,102,241,0.1)'
+                        background: 'var(--paper)', borderRadius: '0',
+                        border: '1px solid var(--line-2)'
                     }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
                             <span style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-3)', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
@@ -97,8 +97,8 @@ const ArmsDefensePanel = ({ viewMode = 'middleeast' }) => {
 
                     {/* Defense systems */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '4px' }}>
-                        {armsData.defenseSystems.map((sys, i) => (
-                            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '2px 0' }}>
+                        {armsData.defenseSystems.map((sys) => (
+                            <div key={sys.name} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '2px 0' }}>
                                 <div style={{
                                     width: '5px', height: '5px', borderRadius: '50%',
                                     background: STATUS_COLORS[sys.status] || '#6b665e', flexShrink: 0
@@ -137,8 +137,8 @@ const ArmsDefensePanel = ({ viewMode = 'middleeast' }) => {
 
                     {showFlows && (
                         <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            {armsData.armsFlows.map((flow, i) => (
-                                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '2px 0' }}>
+                            {armsData.armsFlows.map((flow) => (
+                                <div key={`${flow.from}-${flow.to}-${flow.type}`} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '2px 0' }}>
                                     <span style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-2)', width: '32px', flexShrink: 0 }}>{flow.from}</span>
                                     <span style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-3)' }}>&rarr;</span>
                                     <span style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-2)', width: '40px', flexShrink: 0 }}>{flow.to}</span>

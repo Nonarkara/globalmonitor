@@ -8,9 +8,6 @@ import './styles/operational-shell.css'
 import './styles/city-wall.css'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
-import { trackVisitor } from './services/visitorTracker.js'
-
-trackVisitor()
 
 // Register service worker for offline/PWA support
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

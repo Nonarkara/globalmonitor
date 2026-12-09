@@ -86,7 +86,7 @@
      max-width keeps the four marks inside the space they were measured in. */
   flex:0 0 auto; width:auto!important; max-width:132px!important;
   display:flex; align-items:center; justify-content:flex-start; gap:6px!important;
-  padding:3px 4px!important; min-height:0!important; overflow:hidden; background:#fff;
+  padding:0!important; min-height:0!important; overflow:hidden; background:transparent;
 }
 .app-container[data-shell="compact"] .header-brand-logo {height:17px!important;max-width:27px!important;object-fit:contain;filter:none!important;}
 .app-container[data-shell="compact"] .header-brand-logo-pmua {height:22px!important;max-width:40px!important;}
@@ -210,7 +210,7 @@
    vendor stylesheet. */
 .app-container[data-shell="compact"] .maplibregl-ctrl-bottom-right { bottom: 2px !important; }
 .app-container[data-shell="compact"] .maplibregl-ctrl-attrib {padding-right:48px!important;border-radius:0!important;min-height:44px;margin-bottom:0!important;font-family: var(--font-body);}
-.app-container[data-shell="compact"] .maplibregl-ctrl-attrib-button {width:44px;height:44px;border-radius:0!important;}
+.app-container[data-shell="compact"] .maplibregl-ctrl-attrib-button {width:44px;height:44px;border-radius:0!important;background-repeat:no-repeat;background-position:center;}
 /* ═══════════════════════════════════════════════════════════════════
    THE DROP ORDER — what gives way, in what order, and why.
 
@@ -262,7 +262,7 @@
   }
   .app-container[data-shell="compact"] .header-brand-strip {
     flex:0 0 auto!important; width:auto!important; max-width:none!important;
-    padding:0 3px!important; gap:4px!important; background:#fff;
+    padding:0!important; gap:4px!important; background:transparent;
   }
   .app-container[data-shell="compact"] .header-brand-logo {height:12px!important;max-width:21px!important;min-width:0!important;}
   .app-container[data-shell="compact"] .header-brand-logo-pmua {height:15px!important;max-width:26px!important;}
@@ -325,6 +325,32 @@
   .app-container[data-shell="compact"] .header-brand-strip {display:none!important;}
   .app-container[data-shell="compact"] .header-status {display:none!important;}
 }
+.map-narrow-sources { display: none; }
+@media (max-width:380px), (max-width:720px) and (max-height:700px), (max-height:500px) and (orientation:landscape) {
+  .app-container[data-shell="compact"] { --op-bottom: min(2.75rem, 56px); }
+  .app-container[data-shell="compact"] .map-legend--traffic .map-legend-title { display: none; }
+  .app-container[data-shell="compact"] .map-legend--traffic[data-narrow-open="false"] :is(.map-legend-list, .map-legend-more) { display: none !important; }
+  /* Closed, the plate is exactly its one button. */
+  .app-container[data-shell="compact"] .map-legend--traffic[data-narrow-open="false"] { width: auto !important; min-width: 0 !important; padding: 0 !important; }
+  .map-narrow-sources {
+    display: block;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+}
+@media (max-width:720px) {
+  .app-container[data-shell="compact"][data-chrome-wrapped="true"] { --op-bar: calc(44px + max(44px, 1.875rem)); }
+  .app-container[data-shell="compact"][data-chrome-wrapped="true"] .header-bar { flex-wrap: wrap !important; gap: 0 5px !important; }
+  .app-container[data-shell="compact"][data-chrome-wrapped="true"] .header-controls { flex-basis: 100% !important; }
+  /* The copyright line stays with the credits in About instead of floating
+     over the clock and controls at the phone breakpoint. */
+  .app-container[data-shell="compact"]::after { display: none; }
+}
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}
 }
@@ -342,3 +368,25 @@
 .app-container[data-shell="compact"] .maplibregl-ctrl-attrib {max-width:calc(100vw - 8px);font-size: var(--type-micro);}
 .app-container[data-shell="compact"] .maplibregl-ctrl-attrib:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-inner {display:none;}
 .app-container[data-shell="compact"] .news-item {display:inline-flex;align-items:center;min-height:44px;}
+
+/* Short landscape (a phone held sideways): the same legal marking does not need
+   saying twice on a 320px-tall screen, and the wire gives back a third of its
+   row. The top marking and the wire both stay. */
+@media (max-height:500px) and (orientation:landscape) {
+  .classification-banner-bottom { display: none !important; }
+  .app-container[data-shell="compact"] { --op-bottom: 32px; bottom: 0 !important; }
+  .app-container[data-shell="compact"] .legal-footer-links { height: 31px !important; }
+  .app-container[data-shell="compact"] .legal-footer-link { min-height: 31px !important; }
+  .app-container[data-shell="compact"] .map-narrow-sources { min-height: 32px; }
+  .app-container[data-shell="compact"] .maplibregl-ctrl-attrib { min-height: 32px; padding-right: 36px !important; }
+  .app-container[data-shell="compact"] .maplibregl-ctrl-attrib-button { width: 32px; height: 32px; }
+  .app-container[data-shell="compact"] .map-legend--traffic { bottom: 38px !important; }
+}
+
+/* A 320px phone: three legal links plus the wire's own controls must fit the
+   row, not run 25px past the screen edge where the last link cannot be tapped.
+   Boxes shrink to label plus padding (still 32px tall, 4px+ apart). */
+@media (max-width: 340px) {
+  .app-container[data-shell="compact"] .legal-footer-links { margin-left: 4px; padding-right: 0; gap: 2px; }
+  .app-container[data-shell="compact"] .legal-footer-link { min-width: 32px !important; padding: 0 2px !important; }
+}

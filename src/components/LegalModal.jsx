@@ -62,12 +62,12 @@ function AboutSection() {
         <img
           src={`${import.meta.env.BASE_URL}pmua-logo.webp`}
           alt="PMUA"
-          style={{ height: '36px', objectFit: 'contain', background: '#fff', borderRadius: '0', padding: '3px 8px' }}
+          style={{ height: '36px', objectFit: 'contain' }}
         />
         <div style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-2)', marginTop: '4px' }}>{aboutCopy.fundedBy}</div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', marginBottom: '16px', padding: '10px', background: '#fff', borderRadius: '0' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', marginBottom: '16px' }}>
         <img src={`${import.meta.env.BASE_URL}depa-logo.png`} alt="depa" style={{ height: '20px', objectFit: 'contain' }} />
         <img src={`${import.meta.env.BASE_URL}mdes.png`} alt="Ministry of Digital Economy" style={{ height: '20px', objectFit: 'contain' }} />
         <img src={`${import.meta.env.BASE_URL}smart-city-thailand-logo.svg`} alt="Smart City Thailand" style={{ height: '18px', objectFit: 'contain' }} />
@@ -75,14 +75,14 @@ function AboutSection() {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', marginBottom: '18px' }}>
         <div style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-3)', letterSpacing: '0.16em', fontWeight: 700, textTransform: 'uppercase' }}>EXECUTED BY</div>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px', background: '#fff', borderRadius: '0', padding: '3px 8px' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
           <img src={`${import.meta.env.BASE_URL}axiom-logo.png`} alt="Axiom AI" style={{ height: '20px', objectFit: 'contain' }} />
           <img src={`${import.meta.env.BASE_URL}retl-logo.svg`} alt="ReTL" style={{ height: '18px', objectFit: 'contain' }} />
         </span>
       </div>
 
       <h2 id="legal-modal-title" style={{ fontSize: 'var(--type-display)', fontWeight: 600, color: 'var(--ink)', marginBottom: '4px' }}>
-        Global Political Dashboard
+        {DASHBOARD_NAME}
       </h2>
       <p style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-3)', fontFamily: 'var(--font-mono)', letterSpacing: '0.14em', marginBottom: '14px', textTransform: 'uppercase', fontWeight: 600 }}>
         {DASHBOARD_NAME.toUpperCase()} {DASHBOARD_VERSION}
@@ -115,13 +115,13 @@ function LegalSection() {
   return (
     <>
       <h3 style={{ ...sectionHeading, marginTop: 0 }}>{intellectualProperty.title}</h3>
-      {intellectualProperty.paragraphs.map((p, i) => (
-        <p key={i} style={bodyText}>{p}</p>
+      {intellectualProperty.paragraphs.map((p) => (
+        <p key={p} style={bodyText}>{p}</p>
       ))}
 
       <h3 style={sectionHeading}>{osintDisclaimer.title}</h3>
-      {osintDisclaimer.paragraphs.map((p, i) => (
-        <p key={i} style={bodyText}>{p}</p>
+      {osintDisclaimer.paragraphs.map((p) => (
+        <p key={p} style={bodyText}>{p}</p>
       ))}
 
       <p style={{ ...bodyText, fontSize: 'var(--type-micro)', color: 'var(--ink-3)', marginTop: '16px' }}>
@@ -138,8 +138,8 @@ function PrivacySection() {
     <>
       <h3 style={{ ...sectionHeading, marginTop: 0 }}>{p.title}</h3>
       <p style={{ ...bodyText, fontSize: 'var(--type-micro)', color: 'var(--ink-3)', marginBottom: '14px' }}>{p.subtitle}</p>
-      {p.paragraphs.map((text, i) => (
-        <p key={i} style={bodyText}>{text}</p>
+      {p.paragraphs.map((text) => (
+        <p key={text} style={bodyText}>{text}</p>
       ))}
 
       <div style={{ marginBottom: '12px' }}>
@@ -216,8 +216,8 @@ function TermsSection({ onOpenDataProvenance }) {
   return (
     <>
       <h3 style={{ ...sectionHeading, marginTop: 0 }}>{termsOfUse.title}</h3>
-      {termsOfUse.paragraphs.map((text, i) => (
-        <p key={i} style={bodyText}>{text}</p>
+      {termsOfUse.paragraphs.map((text) => (
+        <p key={text} style={bodyText}>{text}</p>
       ))}
 
       {termsOfUse.items.map(({ label, text }) => (
@@ -228,8 +228,8 @@ function TermsSection({ onOpenDataProvenance }) {
       ))}
 
       <h3 style={sectionHeading}>{thirdPartyData.title}</h3>
-      {thirdPartyData.paragraphs.map((text, i) => (
-        <p key={i} style={bodyText}>{text}</p>
+      {thirdPartyData.paragraphs.map((text) => (
+        <p key={text} style={bodyText}>{text}</p>
       ))}
 
       {onOpenDataProvenance && (
@@ -293,7 +293,7 @@ const LegalModal = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 10000,
+        zIndex: 1100,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

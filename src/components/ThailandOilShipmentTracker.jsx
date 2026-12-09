@@ -25,13 +25,11 @@ const ThailandOilShipmentTracker = () => {
     };
 
     return (
-        <div className="bottom-card" style={{ padding: '12px 14px', background: 'rgba(12, 16, 26, 0.85)', backdropFilter: 'none' }}>
+        <div className="bottom-card" style={{ padding: '12px 14px', background: 'var(--panel)', color: 'var(--ink)' }}>
             <div className="panel-header" style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 paddingBottom: '8px', marginBottom: '10px',
-                borderBottom: '1px solid var(--line-2)',
-                borderLeft: '3px solid #006eb8',
-                paddingLeft: '8px'
+                borderBottom: '1px solid var(--line-2)'
             }}>
                 <div>
                     <div style={{
@@ -48,10 +46,10 @@ const ThailandOilShipmentTracker = () => {
                 <span style={{
                     fontSize: 'var(--type-micro)', fontWeight: 700, letterSpacing: '0.8px',
                     color: '#006eb8', padding: '2px 8px',
-                    background: 'rgba(59, 130, 246, 0.12)',
-                    borderRadius: '0', border: '1px solid rgba(59, 130, 246, 0.3)'
+                    background: 'var(--paper)',
+                    borderRadius: '0', border: '1px solid var(--line-2)'
                 }}>
-                    LIVE AIS TANKER FEED
+                    AIS TANKER FEED
                 </span>
             </div>
 
@@ -99,7 +97,7 @@ const ThailandOilShipmentTracker = () => {
 
             {/* Maritime Route Status */}
             <div style={{
-                background: 'rgba(0,0,0,0.2)', padding: '8px 10px',
+                background: 'var(--paper)', padding: '8px 10px',
                 borderRadius: '0', border: '1px solid var(--line)', marginBottom: '8px'
             }}>
                 <div style={{ fontSize: 'var(--type-micro)', fontWeight: 700, color: 'var(--ink-2)', textTransform: 'uppercase', marginBottom: '4px' }}>
@@ -120,8 +118,8 @@ const ThailandOilShipmentTracker = () => {
                 Thai Primary Petroleum Terminals:
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                {OIL_METRICS.primaryPorts.map((port, idx) => (
-                    <div key={idx} style={{
+                {OIL_METRICS.primaryPorts.map((port) => (
+                    <div key={port.name} style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         fontSize: 'var(--type-micro)', padding: '3px 6px', background: 'rgba(255,255,255,0.02)',
                         borderRadius: '0', border: '1px solid var(--line)'

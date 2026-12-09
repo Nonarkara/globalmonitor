@@ -63,14 +63,12 @@ All dashboards MUST display these logos in the header:
 3. **Axiom** (`axiom-logo.png`) — execution partner
 4. **ReTL** (`retl-logo.svg`) — execution partner (The Reason to Live Company)
 
-**Logo display rules:**
-- White rounded pill container (`background: #fff; padding: 3px 8px; border-radius: 5px`)
-- NO CSS filter hacks (`brightness`, `invert`) — they make logos invisible on dark backgrounds
-- Natural colors on white background, always visible
-- Logo assets hosted on GitHub Pages: `https://nonarkara.github.io/globalmonitor/`
-- MEM and War Monitor load logos from that URL (cross-origin)
-- GPD loads from local `/` paths with `import.meta.env.BASE_URL` prefix (for GitHub Pages base path)
-- Only ONE logo strip — in the header bar. NOT duplicated in the sidebar.
+**Logo display rules (updated per `STYLE.md` & `SLOP-FIELD-GUIDE.md` LG-01):**
+- Logos sit **directly on the `#f7f5ef` paper surface** — NO white box, chip, pill, border, shadow, or backing panel (`LG-01`)
+- NO CSS filter hacks (`brightness`, `invert`)
+- Natural colors directly on the surface, always visible
+- GPD/AsiaWatch loads from local `/` paths with `import.meta.env.BASE_URL` prefix
+- Only ONE logo strip — in the one-row header bar. NOT duplicated in the sidebar.
 
 ---
 
@@ -99,15 +97,13 @@ Every dashboard has an `ℹ` or `i` button that opens a modal with:
 
 ## Design Philosophy
 
-### What Dr Non Wants
-- **Bauhaus meets data** — form follows function, every element earns its place
-- **Dark theme** for data dashboards (reduces eye strain, makes data pop)
-- **Glass morphism** — `backdrop-filter: blur(20px)`, frosted glass panels, subtle borders
-- **No rounded corners** — sharp corners or 1-2px max radius. Exceptions: logo pills, tags, buttons (functional radius)
-- **No template aesthetics** — no Bootstrap/Tailwind default look, no "AI blue" (#3B82F6), no icon grids
-- **Visual hierarchy through typography** — weight contrast (ultralight to bold), not just size
-- **Real data only** — every number sourced, no placeholder content, no hallucinated data
-- **Inter** for body, **JetBrains Mono** for data/mono
+### What Dr Non Wants (Locked in `STYLE.md`, `docs/design/SLOP-FIELD-GUIDE.md`, `docs/design/SLOP-BINDING.md`)
+- **Bauhaus / Dieter Rams instrument table** — form follows function, every element earns its place
+- **Light Palette paper ground (`#f7f5ef`)** with white panels (`#ffffff`), ink `#101010`, amber `#f59e0b` wayfinding accent, Wada Red `#a72144`, green `#1a7444` (closed Sanzo Wada palette in `STYLE.md`)
+- **Zero glass blur, zero drop shadows, zero decorative gradients, zero `border-radius`** (except true 50% circles)
+- **No template aesthetics** — no Tailwind blue (`#3B82F6`), no dark-navy slop cards, no Romney giveaways (`NG-01..08`), no boxed logos (`LG-01`)
+- **Palette type stack only** — `Archivo Narrow` (labels), `Archivo` (body), `JetBrains Mono` (numbers only), `IBM Plex Sans Thai` (Thai, non-looped). Never Inter, Roboto, Poppins, Montserrat, or Josefin Sans.
+- **Real data only** — every number carries `{source, tier, age}`, no placeholder content, no hallucinated data or coordinates
 
 ### Anti-Patterns (Hard Rejects)
 - White logo box that clashes with dark theme → use transparent or very subtle container
@@ -254,7 +250,19 @@ dashboards/
 
 <!-- non-slop:start -->
 ## Design quality: Non-Slop
-Before any UI, page, dashboard, deck or visual work, read `.non-slop/AGENTS.md` and follow it.
+Before any UI, page, dashboard, deck or visual work, read `.non-slop/AGENTS.md`, `STYLE.md`, `docs/design/SLOP-FIELD-GUIDE.md`, and `docs/design/SLOP-BINDING.md` and follow them.
 `STYLE.md` lists this repo's deliberate choices: it wins over every generic rule, and nothing listed there is stripped.
-Check with `node .non-slop/bin/non-slop.mjs scan .` (and `render <url>` when Playwright is installed). A different agent or person reviews; never self-review.
+Check with `npm run design:check`, `npm run guard`, and `node tools/slop-check.mjs <url> --map --shots`. A different agent or person reviews; never self-review.
 <!-- non-slop:end -->
+
+<!-- slop-field-guide:v3 -->
+## Design slop & layout hallucination (Non's law)
+Edition: Dr Non Arkara's edition · linkedin.com/in/drnon · canonical Nonarkara/Non-Slop.
+Full guide: `docs/design/SLOP-FIELD-GUIDE.md`. Binding: `docs/design/SLOP-BINDING.md`.
+Precedence: human task & contrast > repo `STYLE.md` > Non-Slop `MSH.md` / `ANTI-SPATIAL-HALLUCINATION.md` > `SLOP-BINDING.md` > `SLOP-FIELD-GUIDE.md` > framework defaults.
+1. Render it (`node tools/slop-check.mjs <url> --map --wide --shots`). Geometry is never judged from source.
+2. Compact first; map ≥60% first screen; one-row chrome ≤3.5rem (+18px legal mark); bottom wire ≤56px.
+3. Logos sit directly on the `#f7f5ef` paper surface: no box, border, chip, pill, shadow, or white backing panel (`LG-01`).
+4. Eight Romney giveaways (`NG-01..08`) banned unless named in `STYLE.md`. Palette stack only (`Archivo Narrow`, `Archivo`, `JetBrains Mono`, `IBM Plex Sans Thai`).
+5. Builder ≠ auditor. Every gate is proved red by fixture (`tests/slop-gate.test.mjs`, `tests/truthfulness.test.mjs`).
+<!-- /slop-field-guide:v3 -->

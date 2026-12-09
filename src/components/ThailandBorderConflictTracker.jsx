@@ -123,9 +123,9 @@ const ThailandBorderConflictTracker = ({ onFlyToBorder, activeBorderId }) => {
                                         Checkpoints · statuses below are unverified references:
                                     </div>
                                     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '4px' }}>
-                                        {zone.checkpoints.map((cp, idx) => (
+                                        {zone.checkpoints.map((cp) => (
                                             <div
-                                                key={idx}
+                                                key={cp.name}
                                                 style={{
                                                     fontSize: 'var(--type-micro)', padding: '3px 6px',
                                                     background: 'var(--panel)', borderRadius: '0',

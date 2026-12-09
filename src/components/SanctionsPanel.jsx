@@ -90,8 +90,8 @@ const SanctionsPanel = () => {
                     <span key={who} style={{
                         fontSize: 'var(--type-micro)', fontWeight: 600,
                         padding: '2px 6px', borderRadius: '0',
-                        background: 'rgba(139,92,246,0.1)',
-                        border: '1px solid rgba(139,92,246,0.15)',
+                        background: 'var(--paper)',
+                        border: '1px solid var(--line-2)',
                         color: 'var(--ink-2)',
                         letterSpacing: '0.3px'
                     }}>
@@ -102,8 +102,8 @@ const SanctionsPanel = () => {
 
             {/* Sanctions list */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                {displayed.map((s, i) => (
-                    <div key={i} style={{
+                {displayed.map((s) => (
+                    <div key={`${s.date}-${s.imposedBy}-${s.target}`} style={{
                         display: 'flex', alignItems: 'center', gap: '6px',
                         padding: '3px 0',
                         borderBottom: '1px solid var(--line)'

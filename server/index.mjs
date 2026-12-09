@@ -18,7 +18,7 @@ import { computeEscalation } from './lib/escalation.mjs';
 import { computeStrikeStats } from './lib/strikeStats.mjs';
 import { fetchHumanitarianPayload } from './lib/humanitarian.mjs';
 import { computeInfrastructureStatus } from './lib/infrastructure.mjs';
-import { fetchGdeltSentiment } from './lib/gdelt.mjs';
+import { fetchGdeltSentiment, GdeltUnavailable } from './lib/gdelt.mjs';
 import { fetchFlightsPayload } from './lib/flights.mjs';
 import { fetchLiveMilitaryFlights, MIL_CACHE_TTL_MS } from './lib/militaryFlights.mjs';
 import { FLIGHTS_CACHE_TTL_MS } from './lib/airplanesLive.mjs';
@@ -485,12 +485,32 @@ const server = http.createServer(async (request, response) => {
 
         if (url.pathname === '/api/sentiment') {
             const theater = url.searchParams.get('theater') || 'middleeast';
-            const result = await useCached(
-                `gdelt:${theater}`,
-                30 * 60 * 1000,
-                () => fetchGdeltSentiment(theater),
-                (p) => Array.isArray(p?.timeline)
-            );
+            let result;
+            try {
+                result = await useCached(
+                    `gdelt:${theater}`,
+                    30 * 60 * 1000,
+                    () => fetchGdeltSentiment(theater),
+                    (p) => Array.isArray(p?.timeline) && p.timeline.length > 0
+                );
+            } catch (err) {
+                const reason = err instanceof GdeltUnavailable ? err.reason : 'unavailable';
+                const retryAfter = err instanceof GdeltUnavailable ? err.retryAfter : 30;
+                json(response, 503, {
+                    timeline: [],
+                    query: null,
+                    fetchedAt: null,
+                    reason,
+                    retry_after: retryAfter,
+                    note: 'GDELT tone timeline unavailable — upstream rate limit or timeout.'
+                }, {
+                    status: 'unavailable',
+                    source: 'gdelt',
+                    updatedAt: '',
+                    cache: 'miss'
+                });
+                return;
+            }
             if (result.meta.cache !== 'hit') upsertSentimentReadings(result.payload).catch(() => {});
             json(response, 200, result.payload, result.meta);
             return;
