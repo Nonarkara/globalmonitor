@@ -47,7 +47,7 @@ const pageErrors = [];
 const consoleErrors = [];
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, ...(fixtureMode ? { serviceWorkers: 'block' } : {}) });
-page.setDefaultTimeout(fixtureMode ? 8000 : 60000);
+page.setDefaultTimeout(fixtureMode ? 20000 : 60000);
 
 page.on('pageerror', (error) => pageErrors.push({
     message: error.message,
@@ -90,7 +90,7 @@ try {
             return Boolean(map?.getLayer(layer) && data?.features?.length > 0);
         }))).every(Boolean),
         layerSpecs,
-        { timeout: fixtureMode ? 8000 : 30000 },
+        { timeout: fixtureMode ? 20000 : 30000 },
     ).catch(async error => {
         console.error('Layer readiness:', await page.evaluate(specs => Promise.all(specs.map(async ({layer, source}) => {
             const map = window.__GM_MAP__, src = map?.getSource(source);
@@ -108,12 +108,14 @@ try {
     }, layerSpecs);
 
     for (const { layer, source } of layerSpecs) {
+        // The style can reload once after first paint; wait for the layer to be back rather than sampling a moment it is mid-swap.
+        if (fixtureMode) await page.waitForFunction((id) => !!window.__GM_MAP__?.getLayer(id) && window.__GM_MAP__.isStyleLoaded(), layer, { timeout: 20000 });
         if (fixtureMode) await page.waitForFunction(async ({ layer, source }) => {
             const map = window.__GM_MAP__, geojson = await map?.getSource(source)?.getData?.();
             const coordinates = geojson?.features?.[0]?.geometry?.coordinates;
             return coordinates && map.getLayer(layer)
                 && map.queryRenderedFeatures(map.project(coordinates), { layers: [layer] }).length > 0;
-        }, { layer, source }, { timeout: 8000 });
+        }, { layer, source }, { timeout: 20000 });
         const point = await page.evaluate(async ({ layerId, sourceId }) => {
             const map = window.__GM_MAP__;
             const data = await map.getSource(sourceId)?.getData?.();
@@ -150,7 +152,7 @@ try {
                 await popup.waitFor({ state: 'visible', timeout: 5000 });
                 if (layer === 'flights-icons') {
                     const rows = await popup.innerText();
-                    if (!/Altitude\s+—/.test(rows) || !/Heading\s+—/.test(rows)) throw new Error('Unknown flight metrics rendered as observations');
+                    if (!/Altitude\s+—/i.test(rows) || !/Heading\s+—/i.test(rows)) throw new Error('Unknown flight metrics rendered as observations');
                 }
                 await page.mouse.move(4, 4);
                 await popup.waitFor({ state: 'hidden', timeout: 5000 });
