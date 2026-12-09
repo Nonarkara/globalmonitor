@@ -27,9 +27,11 @@ const ClassificationBanner = ({ level = 'UNCLASSIFIED' }) => {
         justifyContent: 'center',
         background: 'var(--ink)',
         color: 'var(--paper)',
-        fontSize: 'var(--type-micro)',
+        // One line inside the 18px band at every width and text size.
+        fontSize: 'min(var(--type-micro), 2.9vw, 14px)',
+        whiteSpace: 'nowrap',
         fontWeight: 700,
-        letterSpacing: '0.18em',
+        letterSpacing: '0.12em',
         fontFamily: 'var(--font-sans)',
         zIndex: 1200,
         textTransform: 'uppercase',
@@ -46,10 +48,10 @@ const ClassificationBanner = ({ level = 'UNCLASSIFIED' }) => {
 
     return (
         <>
-            <div style={{ ...bannerStyle, top: 0 }}>
+            <div className="classification-banner-top" style={{ ...bannerStyle, top: 0 }}>
                 {config.label}
             </div>
-            <div style={{ ...bottomStyle, bottom: 0 }}>
+            <div className="classification-banner-bottom" style={{ ...bottomStyle, bottom: 0 }}>
                 {config.label}
             </div>
         </>
