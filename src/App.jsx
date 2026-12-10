@@ -37,7 +37,7 @@ import './styles/tactical-optics.css';
 // Air quality and surface wind ARE on by default: they are the live haze
 // reading for the theater, and a map that omits them is not answering the
 // question the dashboard is opened to answer.
-const DEFAULT_MAP_LAYERS = ['conflicts', 'firms', 'kinetic', 'blackouts', 'cables', 'dams', 'range-rings', 'military', 'vessels', 'flights', 'aqi', 'wind', 'typhoon'];
+const DEFAULT_MAP_LAYERS = ['conflicts', 'firms', 'cables', 'dams', 'range-rings', 'military', 'vessels', 'flights', 'aqi', 'wind', 'typhoon'];
 // Derived from the region registry rather than hardcoded, so the opening camera
 // can never drift away from the opening theater again (it was pinned to the Gulf
 // while the default tab said Southeast Asia).

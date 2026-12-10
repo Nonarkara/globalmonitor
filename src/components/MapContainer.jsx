@@ -2408,7 +2408,7 @@ const MapContainer = ({
                             type="symbol"
                             filter={['==', ['get', 'kind'], 'blackout-center']}
                             layout={{
-                                'text-field': ['get', 'lossBadge'],
+                                'text-field': ['concat', ['get', 'lossBadge'], ' · illustrative'],
                                 'text-size': 10,
                                 'text-font': ['Noto Sans Bold'],
                                 'text-offset': [0, 1.4],
@@ -2567,8 +2567,8 @@ const MapContainer = ({
                                                 </div>
                                             )}
                                             <div className="traffic-tooltip-row">
-                                                <span>Sensor</span>
-                                                <span style={{ color: '#006eb8' }}>{p.sensor || 'VIIRS Day/Night Band'}</span>
+                                                <span>Status</span>
+                                                <span>Illustrative estimate, not a live reading</span>
                                             </div>
                                         </div>
                                     );
@@ -2589,7 +2589,7 @@ const MapContainer = ({
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Status</span>
-                                                <span style={{ color: '#a72144', fontWeight: 600 }}>Active Kinetic Vector</span>
+                                                <span>Illustrative, not a live detection</span>
                                             </div>
                                         </div>
                                     );
@@ -2606,7 +2606,7 @@ const MapContainer = ({
                                             </div>
                                             <div className="traffic-tooltip-row">
                                                 <span>Status</span>
-                                                <span style={{ color: '#a72144' }}>Expanding Threat Radar</span>
+                                                <span>Illustrative, not a live detection</span>
                                             </div>
                                         </div>
                                     );
