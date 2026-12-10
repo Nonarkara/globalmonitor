@@ -54,14 +54,14 @@ const CORE_LAYERS = {
         group: 'operational',
     },
     kinetic: {
-        title: 'Kinetic strike radar & vectors',
-        desc: 'Animated strike shockwaves & missile/UAV corridors',
+        title: 'Strike corridors · illustrative',
+        desc: 'Hand-drawn Middle East scenario, not live detections',
         icon: <Radar size={18} />,
         group: 'operational',
     },
     blackouts: {
-        title: 'Power grid & nightlight loss',
-        desc: 'VIIRS satellite-observed blackouts & infrastructure failure',
+        title: 'Grid blackouts · illustrative',
+        desc: 'Hand-written estimates, not a live satellite reading',
         icon: <Moon size={18} />,
         group: 'operational',
     },
