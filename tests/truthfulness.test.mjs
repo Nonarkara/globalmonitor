@@ -915,16 +915,14 @@ function shortLabelProblems(regions = REGIONS) {
    ───────────────────────────────────────────────────────────────────────── */
 
 const DEBT_BASELINE = new Set([
-    '#000000', '#0000ff', '#00ff00', '#050e20', '#080c14', '#091734', '#0a0e14',
-    '#0a0e1a', '#0c101a', '#0e121c', '#0ea5e9', '#10b981', '#111111', '#118855',
-    '#121010', '#161c28', '#191712', '#222222', '#22c55e', '#2b2f36', '#333333',
-    '#38bdf8', '#3b82f6', '#3c4a2f', '#555555', '#6366f1', '#666666', '#8b5cf6',
-    '#94a3b8', '#999999', '#a855f7', '#aaaaaa', '#cccccc', '#d8dee4', '#d9d5c9',
-    '#dc2626', '#dddddd', '#eab308', '#eeeeee', '#ef4444', '#f472b6', '#ffc400'
+    '#000000', '#0000ff', '#00ff00', '#091734', '#0a0e14', '#10b981', '#111111',
+    '#118855', '#121010', '#191712', '#222222', '#22c55e', '#2b2f36', '#333333',
+    '#38bdf8', '#3c4a2f', '#555555', '#94a3b8', '#aaaaaa', '#cccccc', '#d8dee4',
+    '#d9d5c9', '#ef4444', '#ffc400'
 ]);
 
 /** This number may only go down. It is the size of the debt as it stands. */
-const DEBT_CEILING = 42;
+const DEBT_CEILING = 24;
 
 function colourRatchetProblems(files, baseline = DEBT_BASELINE, ceiling = DEBT_CEILING) {
     const problems = [];

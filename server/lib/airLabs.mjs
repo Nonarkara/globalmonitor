@@ -5,6 +5,7 @@
 
 const API_URL = 'https://airlabs.co/api/v9/flights';
 export const AIRLABS_CACHE_TTL_MS = 60 * 60 * 1000;
+export const AIRLABS_ATTEMPT_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 
 const THEATER_BOUNDS = {
     middleeast: [24, 10, 65, 42],
@@ -16,7 +17,14 @@ let cache = {
     payload: null,
     expiresAt: 0,
     blockedUntil: 0,
+    lastAttemptAt: 0,
     error: null,
+};
+let inflightPromise = null;
+
+export const resetAirLabsStateForTest = () => {
+    cache = { payload: null, expiresAt: 0, blockedUntil: 0, lastAttemptAt: 0, error: null };
+    inflightPromise = null;
 };
 
 const emptyPayload = (theater, extra = {}) => ({
@@ -123,6 +131,26 @@ export const fetchAirLabsFlightsPayload = async (theater = 'global') => {
             nextRefreshAt: new Date(cache.blockedUntil).toISOString(),
         });
     }
+    if (cache.lastAttemptAt && (now - cache.lastAttemptAt) < AIRLABS_ATTEMPT_COOLDOWN_MS) {
+        return emptyPayload(theater, {
+            configured: true,
+            cache: 'attempt-cooldown',
+            error: cache.error || 'cooldown_active',
+            nextRefreshAt: new Date(cache.lastAttemptAt + AIRLABS_ATTEMPT_COOLDOWN_MS).toISOString(),
+        });
+    }
+
+    if (inflightPromise) {
+        const shared = await inflightPromise;
+        return shared?.features?.length ? selectTheater(shared, theater) : emptyPayload(theater, {
+            configured: true,
+            cache: 'inflight-dedupe',
+            error: cache.error || null,
+        });
+    }
+
+    // Count every upstream attempt (including failures & empty responses) toward cooldown
+    cache.lastAttemptAt = now;
 
     const url = new URL(API_URL);
     url.searchParams.set('api_key', apiKey);
@@ -132,50 +160,59 @@ export const fetchAirLabsFlightsPayload = async (theater = 'global') => {
         'arr_icao', 'arr_iata', 'aircraft_icao', 'updated', 'status',
     ].join(','));
     url.searchParams.set('zoom', '2');
-    try {
-        const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-        const data = await response.json();
-        const errorCode = data?.error?.code || data?.error?.message || null;
-        if (!response.ok || errorCode) {
-            if (errorCode === 'month_limit_exceeded') {
-                cache.blockedUntil = nextUtcMonth();
-                cache.error = errorCode;
-            }
-            return emptyPayload(theater, {
-                configured: true,
-                error: errorCode || `AirLabs ${response.status}`,
-                nextRefreshAt: cache.blockedUntil
-                    ? new Date(cache.blockedUntil).toISOString()
-                    : null,
-            });
-        }
 
-        const features = normalizeAirLabsFlights(data?.response, 'global');
-        const payload = {
-            type: 'FeatureCollection',
-            features,
-            meta: {
-                theater: 'global',
-                count: features.length,
-                fetchedAt: new Date().toISOString(),
-                source: 'airlabs',
-                configured: true,
-                cache: 'miss',
-                refreshIntervalMs: AIRLABS_CACHE_TTL_MS,
-                nextRefreshAt: new Date(now + AIRLABS_CACHE_TTL_MS).toISOString(),
-            },
-        };
-        cache = {
-            payload,
-            expiresAt: now + AIRLABS_CACHE_TTL_MS,
-            blockedUntil: 0,
-            error: null,
-        };
+    const runFetch = async () => {
+        try {
+            const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+            const data = await response.json();
+            const errorCode = data?.error?.code || data?.error?.message || null;
+            if (!response.ok || errorCode) {
+                cache.error = errorCode || `AirLabs ${response.status}`;
+                if (errorCode === 'month_limit_exceeded') {
+                    cache.blockedUntil = nextUtcMonth();
+                }
+                return null;
+            }
+
+            const features = normalizeAirLabsFlights(data?.response, 'global');
+            const payload = {
+                type: 'FeatureCollection',
+                features,
+                meta: {
+                    theater: 'global',
+                    count: features.length,
+                    fetchedAt: new Date().toISOString(),
+                    source: 'airlabs',
+                    configured: true,
+                    cache: 'miss',
+                    refreshIntervalMs: AIRLABS_CACHE_TTL_MS,
+                    nextRefreshAt: new Date(now + AIRLABS_CACHE_TTL_MS).toISOString(),
+                },
+            };
+            cache = {
+                payload,
+                expiresAt: now + AIRLABS_CACHE_TTL_MS,
+                blockedUntil: 0,
+                lastAttemptAt: now,
+                error: features.length ? null : 'empty_response',
+            };
+            return payload;
+        } catch (error) {
+            cache.error = error.message;
+            return null;
+        } finally {
+            inflightPromise = null;
+        }
+    };
+
+    inflightPromise = runFetch();
+    const payload = await inflightPromise;
+    if (payload && payload.features.length > 0) {
         return selectTheater(payload, theater);
-    } catch (error) {
-        return emptyPayload(theater, {
-            configured: true,
-            error: error.message,
-        });
     }
+    return emptyPayload(theater, {
+        configured: true,
+        error: cache.error || 'empty_response',
+        nextRefreshAt: new Date(Math.max(cache.blockedUntil, cache.lastAttemptAt + AIRLABS_ATTEMPT_COOLDOWN_MS)).toISOString(),
+    });
 };

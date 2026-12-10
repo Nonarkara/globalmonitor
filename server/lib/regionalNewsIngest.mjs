@@ -219,6 +219,77 @@ const fetchRssUrl = async (url, defaultSource) => {
     return items;
 };
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Extract positive phrases/tokens and negated exclusions (`-"Kenya"`, `-Kenya`)
+ * from a search query so BBC World fallback stays strictly on-topic.
+ */
+export const parseFallbackTerms = (query) => {
+    const raw = String(query || '');
+    const excludes = [];
+    const positivePhrases = [];
+
+    // 1) Pull negated quoted phrases and negated single words first
+    const withoutNegatives = raw
+        .replace(/-\s*"([^"]+)"/g, (_, phrase) => {
+            const clean = phrase.trim();
+            if (clean) excludes.push(clean);
+            return ' ';
+        })
+        .replace(/(?:^|\s)-([A-Za-z0-9][A-Za-z0-9'-]{1,})/g, (_, word) => {
+            excludes.push(word.trim());
+            return ' ';
+        });
+
+    // 2) Pull remaining positive quoted phrases
+    const withoutPhrases = withoutNegatives.replace(/"([^"]+)"/g, (_, phrase) => {
+        const clean = phrase.trim();
+        if (clean) positivePhrases.push(clean);
+        return ' ';
+    });
+
+    // 3) Group adjacent capitalized words (e.g. "South Korea", "Saudi Arabia") as multi-word names
+    const STOP = new Set(['OR', 'AND', 'NOT', 'THE', 'NEWS', 'BREAKING', 'TECH', 'TECHNOLOGY', 'STARTUP', 'DIGITAL', 'ECONOMY', 'ATTACK', 'CONFLICT', 'PROTEST', 'FLOOD', 'SANCTIONS']);
+    const words = withoutPhrases.split(/[^A-Za-z0-9'-]+/).filter(Boolean);
+    const multiNames = [];
+    const singles = [];
+    let run = [];
+    const flush = () => {
+        if (run.length >= 2) multiNames.push(run.join(' '));
+        else if (run.length === 1) singles.push(run[0]);
+        run = [];
+    };
+    for (const word of words) {
+        if (STOP.has(word.toUpperCase())) {
+            flush();
+            continue;
+        }
+        if (/^[A-Z][a-z]+$/.test(word)) {
+            run.push(word);
+        } else {
+            flush();
+            if (word.length >= 3) singles.push(word);
+        }
+    }
+    flush();
+
+    const includes = [...new Set([...positivePhrases, ...multiNames, ...singles.filter((w) => w.length >= 3)])];
+    return { includes, excludes: [...new Set(excludes)] };
+};
+
+export const filterFallbackItemsByQuery = (items, query) => {
+    const { includes, excludes } = parseFallbackTerms(query);
+    if (!includes.length) return [];
+    const includeRegexes = includes.map((term) => new RegExp(`\\b${escapeRegex(term)}\\b`, 'i'));
+    const excludeRegexes = excludes.map((term) => new RegExp(`\\b${escapeRegex(term)}\\b`, 'i'));
+    return items.filter((item) => {
+        const title = String(item?.title || '');
+        if (excludeRegexes.some((re) => re.test(title))) return false;
+        return includeRegexes.some((re) => re.test(title));
+    });
+};
+
 const fetchBbcWorldFiltered = async (query) => {
     const res = await fetch('https://feeds.bbci.co.uk/news/world/rss.xml', {
         signal: AbortSignal.timeout(8000),
@@ -227,12 +298,7 @@ const fetchBbcWorldFiltered = async (query) => {
     if (!res.ok) throw new Error(`BBC RSS ${res.status}`);
     const items = parseRssItems(await res.text(), 25, 'BBC')
         .map((item) => ({ ...item, title: stripSourceSuffix(decodeEntities(item.title), item.source || ''), source: decodeEntities(item.source) }));
-    const tokens = String(query).split(/[^A-Za-z0-9]+/).filter((token) => token.length > 3);
-    const hit = items.filter((item) => {
-        const title = item.title.toLowerCase();
-        return tokens.some((token) => title.includes(token.toLowerCase()));
-    });
-    return hit.slice(0, 6);
+    return filterFallbackItemsByQuery(items, query).slice(0, 6);
 };
 
 /**

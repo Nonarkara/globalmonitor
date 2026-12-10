@@ -19,13 +19,11 @@ const ThailandFlightTracker = () => {
     ];
 
     return (
-        <div className="bottom-card" style={{ padding: '12px 14px', background: 'rgba(12, 16, 26, 0.85)', backdropFilter: 'none' }}>
+        <div className="bottom-card" style={{ padding: '12px 14px', background: 'var(--panel)', color: 'var(--ink)' }}>
             <div className="panel-header" style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 paddingBottom: '8px', marginBottom: '10px',
-                borderBottom: '1px solid var(--line-2)',
-                borderLeft: '3px solid #006eb8',
-                paddingLeft: '8px'
+                borderBottom: '1px solid var(--line-2)'
             }}>
                 <div>
                     <div style={{
@@ -42,8 +40,8 @@ const ThailandFlightTracker = () => {
                 <span style={{
                     fontSize: 'var(--type-micro)', fontWeight: 700, letterSpacing: '0.8px',
                     color: '#006eb8', padding: '2px 8px',
-                    background: 'rgba(56, 189, 248, 0.12)',
-                    borderRadius: '0', border: '1px solid rgba(56, 189, 248, 0.3)'
+                    background: 'var(--paper)',
+                    borderRadius: '0', border: '1px solid var(--line-2)'
                 }}>
                     {totalFlights.toLocaleString()} FLIGHTS
                 </span>
@@ -60,7 +58,7 @@ const ThailandFlightTracker = () => {
                         key={hub.code}
                         style={{
                             fontSize: 'var(--type-micro)', padding: '4px 8px',
-                            background: 'rgba(255,255,255,0.03)', borderRadius: '0',
+                            background: 'var(--paper)', borderRadius: '0',
                             border: '1px solid var(--line)', display: 'flex',
                             alignItems: 'center', justifyContent: 'space-between'
                         }}
@@ -68,7 +66,7 @@ const ThailandFlightTracker = () => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span style={{
                                 fontWeight: 700, color: '#006eb8', fontFamily: 'var(--font-mono)',
-                                background: 'rgba(56, 189, 248, 0.1)', padding: '1px 4px', borderRadius: '0'
+                                background: 'var(--panel)', padding: '1px 4px', border: '1px solid var(--line)', borderRadius: '0'
                             }}>
                                 {hub.code}
                             </span>
@@ -83,8 +81,8 @@ const ThailandFlightTracker = () => {
             </div>
 
             <div style={{
-                marginTop: '8px', padding: '6px 8px', background: 'rgba(56, 189, 248, 0.05)',
-                borderRadius: '0', border: '1px solid rgba(56, 189, 248, 0.15)',
+                marginTop: '8px', padding: '6px 8px', background: 'var(--paper)',
+                borderRadius: '0', border: '1px solid var(--line)',
                 display: 'flex', alignItems: 'center', gap: '6px'
             }}>
                 <Radio size={12} style={{ color: '#006eb8', flexShrink: 0 }} />

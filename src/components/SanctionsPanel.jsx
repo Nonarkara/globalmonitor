@@ -90,8 +90,8 @@ const SanctionsPanel = () => {
                     <span key={who} style={{
                         fontSize: 'var(--type-micro)', fontWeight: 600,
                         padding: '2px 6px', borderRadius: '0',
-                        background: 'rgba(139,92,246,0.1)',
-                        border: '1px solid rgba(139,92,246,0.15)',
+                        background: 'var(--paper)',
+                        border: '1px solid var(--line-2)',
                         color: 'var(--ink-2)',
                         letterSpacing: '0.3px'
                     }}>

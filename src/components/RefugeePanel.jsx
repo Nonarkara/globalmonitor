@@ -114,8 +114,8 @@ const RefugeePanel = ({ viewMode = 'middleeast' }) => {
                     {/* Headline number */}
                     <div style={{
                         textAlign: 'center', padding: '6px 0', marginBottom: '6px',
-                        background: 'rgba(244,114,182,0.06)', borderRadius: '0',
-                        border: '1px solid rgba(244,114,182,0.1)'
+                        background: 'var(--paper)', borderRadius: '0',
+                        border: '1px solid var(--line-2)'
                     }}>
                         <div style={{
                             fontSize: 'var(--type-display)', fontWeight: 200, fontFamily: 'var(--font-mono)',

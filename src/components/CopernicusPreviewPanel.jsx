@@ -57,7 +57,7 @@ const NasaGibsPreview = ({ viewMode, preset }) => {
     const label = `${viewMode === 'depa' ? 'Bangkok' : 'Strait of Hormuz'} ${preset === 'ndvi' ? 'Vegetation' : 'True Color'}`;
 
     return (
-        <div style={{ position: 'relative', width: '100%', height: '100%', background: '#0a0e1a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ position: 'relative', width: '100%', height: '100%', background: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <img
                 src={src}
                 alt={`NASA GIBS ${label} preview`}

@@ -75,8 +75,8 @@ const InternationalResponsePanel = () => {
             {/* UNGA highlight */}
             <div style={{
                 padding: '5px 8px', marginBottom: '6px', borderRadius: '0',
-                background: 'rgba(14,165,233,0.06)',
-                border: '1px solid rgba(14,165,233,0.1)'
+                background: 'var(--paper)',
+                border: '1px solid var(--line-2)'
             }}>
                 <div style={{ fontSize: 'var(--type-micro)', color: 'var(--ink-3)', letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: '2px' }}>
                     UN General Assembly

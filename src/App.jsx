@@ -338,7 +338,15 @@ function App() {
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const stampPrintDate = () => {
+      const el = document.getElementById('main-content');
+      if (el) el.setAttribute('data-print-date', `${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`);
+    };
+    window.addEventListener('beforeprint', stampPrintDate);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('beforeprint', stampPrintDate);
+    };
   }, [toggleLayer]);
 
   return (
@@ -400,7 +408,7 @@ function App() {
             clocks, theater tabs, controls. The clock is an instrument inside
             that row, not a band above it. */}
         <div className="header-bar grid-panel" ref={headerRef}>
-          {/* Left: Sponsor logos in white pill */}
+          {/* Left: Sponsor marks directly on paper surface (LG-01) */}
           {/* THE MARKS RESERVE THEIR SPACE.
            *
            * A logo with a height and no width is in the layout at ZERO
@@ -421,7 +429,7 @@ function App() {
           <div className="header-brand-strip" aria-label="Project partners">
             <img src={`${import.meta.env.BASE_URL}pmua-logo.webp`} alt="PMUA" width="2560" height="1233" className="header-brand-logo header-brand-logo-pmua" />
             <img data-chrome-drop="brand" src={`${import.meta.env.BASE_URL}depa-logo.png`} alt="depa" width="1182" height="1182" className="header-brand-logo header-brand-logo-depa" />
-            <img data-chrome-drop="brand" src={`${import.meta.env.BASE_URL}axiom-logo.png`} alt="Axiom" width="1080" height="2392" className="header-brand-logo header-brand-logo-axiom" />
+            <img data-chrome-drop="brand" src={`${import.meta.env.BASE_URL}axiom-logo.png`} alt="Axiom" width="108" height="240" className="header-brand-logo header-brand-logo-axiom" />
             <img data-chrome-drop="brand" src={`${import.meta.env.BASE_URL}retl-logo.svg`} alt="ReTL" width="200" height="120" className="header-brand-logo header-brand-logo-retl" />
           </div>
 

@@ -44,8 +44,8 @@ const NuclearTrackerPanel = ({ onFlyTo }) => {
             <div style={{
                 display: 'flex', gap: '6px', marginBottom: '8px',
                 padding: '6px 8px', borderRadius: '0',
-                background: 'rgba(168,85,247,0.06)',
-                border: '1px solid rgba(168,85,247,0.1)'
+                background: 'var(--paper)',
+                border: '1px solid var(--line-2)'
             }}>
                 <AlertTriangle size={10} style={{ color: 'var(--ink-2)', marginTop: '1px', flexShrink: 0 }} />
                 <div>

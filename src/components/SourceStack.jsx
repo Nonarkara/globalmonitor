@@ -15,7 +15,7 @@ const AGENCIES = [
 // Never green for an unchecked source.
 const statusColor = (s) => {
     if (s === 'integrated') return 'var(--ink-3)';
-    if (s === 'catalog') return 'rgba(59, 130, 246, 0.6)';
+    if (s === 'catalog') return '#006eb8';
     return 'var(--ink-3)';
 };
 
@@ -35,7 +35,7 @@ const SourceStack = () => (
         </div>
         <div className="source-stack-legend">
             <span><span className="source-stack-dot" style={{ background: 'var(--ink-3)', position: 'relative', display: 'inline-block', width: 6, height: 6, borderRadius: '50%', marginRight: 4 }} />Integrated</span>
-            <span><span className="source-stack-dot" style={{ background: 'rgba(59, 130, 246, 0.6)', position: 'relative', display: 'inline-block', width: 6, height: 6, borderRadius: '50%', marginRight: 4 }} />Catalog</span>
+            <span><span className="source-stack-dot" style={{ background: '#006eb8', position: 'relative', display: 'inline-block', width: 6, height: 6, borderRadius: '50%', marginRight: 4 }} />Catalog</span>
         </div>
     </div>
 );

@@ -24,17 +24,39 @@ const GDELT_URL = 'https://api.gdeltproject.org/api/v2/doc/doc';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+export class GdeltUnavailable extends Error {
+    constructor(message, { reason = 'unavailable', retryAfter = 30 } = {}) {
+        super(message);
+        this.name = 'GdeltUnavailable';
+        this.reason = reason;
+        this.retryAfter = retryAfter;
+    }
+}
+
 const requestTimeline = async (query, timeoutMs) => {
     const url = `${GDELT_URL}?query=${encodeURIComponent(query)}&mode=timelinetone&timespan=7d&format=json`;
-    const res = await fetch(url, {
-        signal: AbortSignal.timeout(timeoutMs),
-        headers: { accept: 'application/json' }
-    });
+    let res;
+    try {
+        res = await fetch(url, {
+            signal: AbortSignal.timeout(timeoutMs),
+            headers: { accept: 'application/json' }
+        });
+    } catch (err) {
+        const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError' || /timeout|aborted/i.test(String(err?.message || ''));
+        throw new GdeltUnavailable(
+            isTimeout ? `GDELT timed out after ${timeoutMs}ms` : `GDELT network error: ${err?.message || 'failed'}`,
+            { reason: isTimeout ? 'timeout' : 'network', retryAfter: 30 }
+        );
+    }
 
     if (res.status === 429) {
-        const err = new Error('GDELT 429 (rate limited)');
+        const retryAfter = Math.max(5, Number(res.headers.get('retry-after')) || 15);
+        const err = new GdeltUnavailable('GDELT 429 (rate limited)', { reason: 'rate_limit', retryAfter });
         err.retryable = true;
         throw err;
+    }
+    if (res.status >= 500) {
+        throw new GdeltUnavailable(`GDELT ${res.status}`, { reason: 'upstream_5xx', retryAfter: 30 });
     }
     if (!res.ok) throw new Error(`GDELT ${res.status}`);
 

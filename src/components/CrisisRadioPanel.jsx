@@ -138,7 +138,7 @@ const CrisisRadioPanel = ({ viewMode = 'middleeast' }) => {
     }, [regionFilter]);
 
     return (
-        <div className="bottom-card" style={{ padding: '12px 14px', background: 'rgba(12, 16, 26, 0.88)', backdropFilter: 'none' }}>
+        <div className="bottom-card" style={{ padding: '12px 14px', background: 'var(--panel)', color: 'var(--ink)' }}>
             <audio
                 ref={audioRef}
                 src={usingBackup ? selectedStation.backupUrl : selectedStation.streamUrl}
@@ -150,9 +150,7 @@ const CrisisRadioPanel = ({ viewMode = 'middleeast' }) => {
             <div className="panel-header" style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 paddingBottom: '8px', marginBottom: '10px',
-                borderBottom: '1px solid var(--line-2)',
-                borderLeft: '3px solid #8a5a00',
-                paddingLeft: '8px'
+                borderBottom: '1px solid var(--line-2)'
             }}>
                 <div>
                     <div style={{
@@ -170,8 +168,8 @@ const CrisisRadioPanel = ({ viewMode = 'middleeast' }) => {
                     <span style={{
                         fontSize: 'var(--type-micro)', fontWeight: 700, letterSpacing: '0.8px',
                         color: isPlaying ? '#1a7444' : '#8a5a00', padding: '2px 8px',
-                        background: isPlaying ? 'rgba(34, 197, 94, 0.12)' : 'rgba(234, 179, 8, 0.12)',
-                        borderRadius: '0', border: `1px solid ${isPlaying ? 'rgba(34, 197, 94, 0.3)' : 'rgba(234, 179, 8, 0.3)'}`
+                        background: 'var(--paper)',
+                        borderRadius: '0', border: `1px solid ${isPlaying ? '#1a7444' : '#8a5a00'}`
                     }}>
                         {isPlaying ? 'STREAMING LIVE' : 'TUNER STANDBY'}
                     </span>
@@ -180,7 +178,7 @@ const CrisisRadioPanel = ({ viewMode = 'middleeast' }) => {
 
             {/* Tuner Display */}
             <div style={{
-                background: 'rgba(0,0,0,0.4)', padding: '8px 10px',
+                background: 'var(--paper)', padding: '8px 10px',
                 borderRadius: '0', border: '1px solid var(--line-2)', marginBottom: '8px'
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
@@ -211,7 +209,7 @@ const CrisisRadioPanel = ({ viewMode = 'middleeast' }) => {
                             style={{
                                 flex: 1,
                                 height: isPlaying ? `${bar.height}%` : '15%',
-                                background: isPlaying ? '#8a5a00' : 'rgba(255,255,255,0.1)',
+                                background: isPlaying ? '#8a5a00' : 'var(--line-2)',
                                 borderRadius: '0',
                                 transition: 'height 0.1s ease'
                             }}
@@ -227,7 +225,7 @@ const CrisisRadioPanel = ({ viewMode = 'middleeast' }) => {
                     onClick={handleTogglePlay}
                     style={{
                         background: isPlaying ? '#a72144' : '#8a5a00',
-                        color: isPlaying ? '#fff' : '#000',
+                        color: '#ffffff',
                         border: 'none', borderRadius: '0',
                         padding: '5px 12px', fontSize: 'var(--type-micro)', fontWeight: 700,
                         cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'
@@ -269,7 +267,7 @@ const CrisisRadioPanel = ({ viewMode = 'middleeast' }) => {
                         onClick={() => setRegionFilter(f.id)}
                         style={{
                             padding: '2px 6px',
-                            background: regionFilter === f.id ? 'rgba(234, 179, 8, 0.2)' : 'rgba(255,255,255,0.03)',
+                            background: regionFilter === f.id ? 'var(--paper)' : 'transparent',
                             border: `1px solid ${regionFilter === f.id ? '#8a5a00' : 'var(--line)'}`,
                             borderRadius: '0',
                             color: regionFilter === f.id ? '#8a5a00' : 'var(--ink-3)',
@@ -296,7 +294,7 @@ const CrisisRadioPanel = ({ viewMode = 'middleeast' }) => {
                             onClick={() => handleSelectStation(station)}
                             style={{
                                 padding: '3px 6px',
-                                background: isCurrent ? 'rgba(234, 179, 8, 0.15)' : 'rgba(255,255,255,0.02)',
+                                background: isCurrent ? 'var(--paper)' : 'transparent',
                                 border: `1px solid ${isCurrent ? '#8a5a00' : 'var(--line)'}`,
                                 borderRadius: '0',
                                 color: isCurrent ? '#8a5a00' : 'var(--ink-2)',

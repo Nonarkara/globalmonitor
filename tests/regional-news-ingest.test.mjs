@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseRssItems, queriesFor } from '../server/lib/regionalNewsIngest.mjs';
+import { parseRssItems, queriesFor, filterFallbackItemsByQuery } from '../server/lib/regionalNewsIngest.mjs';
 
 test('parseRssItems reads Bing News:Source tags', () => {
     const xml = `<?xml version="1.0"?><rss><channel>
@@ -75,4 +75,19 @@ test('ASEAN + Thailand codes are still served from the curated tables', () => {
     const bkk = queriesFor('thailand', 'BKK');
     assert.ok(bkk);
     assert.match(bkk.urgent, /flood|protest|PM2\.5/);
+});
+
+test('filterFallbackItemsByQuery matches whole words, multi-word names, and honors negated exclusions', () => {
+    const items = [
+        { title: 'Myanmar border clashes intensify near Mae Sot', link: 'https://example.com/1' },
+        { title: 'Kenya opposition protests continue in Nairobi', link: 'https://example.com/2' },
+        { title: 'Saudi Arabia signs digital grid agreement', link: 'https://example.com/3' },
+        { title: 'Regional arabian horses race in London', link: 'https://example.com/4' },
+    ];
+
+    const myanmar = filterFallbackItemsByQuery(items, 'Myanmar conflict -"Kenya"');
+    assert.deepEqual(myanmar.map((i) => i.link), ['https://example.com/1']);
+
+    const saudi = filterFallbackItemsByQuery(items, 'Saudi Arabia technology');
+    assert.deepEqual(saudi.map((i) => i.link), ['https://example.com/3']);
 });

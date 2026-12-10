@@ -183,8 +183,9 @@ body {
 }
 
 #root {
-  width: 100vw;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   position: relative;
   box-sizing: border-box;
@@ -2104,8 +2105,8 @@ body {
 }
 
 .signal-chip-strong {
-  border-color: rgba(59, 130, 246, 0.25);
-  background: rgba(59, 130, 246, 0.08);
+  border-color: var(--line-2);
+  background: var(--paper);
   color: var(--accent-blue);
 }
 
@@ -3464,7 +3465,7 @@ body {
     gap: 6px;
     padding: 8px 10px;
     padding-bottom: max(8px, env(safe-area-inset-bottom));
-    background: rgba(5, 14, 32, 0.97);
+    background: var(--panel);
     z-index: 100;
     border-top: 1px solid var(--border-color);
     -webkit-overflow-scrolling: touch;
@@ -4032,6 +4033,28 @@ body {
   border: 0;
 }
 
+/* Field Guide v3: Thai/CJK typographic law (TH-02/03, ZH-01/03) and mobile iOS input-zoom guard (FM-01) */
+:lang(th) {
+  line-height: 1.55;
+  letter-spacing: 0;
+  font-style: normal;
+}
+
+:lang(zh) {
+  line-height: 1.7;
+  letter-spacing: 0;
+  font-style: normal;
+  line-break: strict;
+}
+
+@media (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+
 /* Skip to content link */
 .skip-link {
   position: fixed;
@@ -4112,7 +4135,7 @@ body {
 
 .traffic-tooltip .maplibregl-popup-tip,
 .traffic-tooltip .mapboxgl-popup-tip {
-  border-top-color: rgba(14, 18, 28, 0.9);
+  border-top-color: var(--line-2);
 }
 
 .traffic-tooltip .maplibregl-popup-content,
@@ -4138,7 +4161,7 @@ body {
 
 .traffic-tooltip.traffic-tooltip--vessel .maplibregl-popup-tip,
 .traffic-tooltip.traffic-tooltip--vessel .mapboxgl-popup-tip {
-  border-top-color: rgba(14, 18, 28, 0.9);
+  border-top-color: var(--line-2);
 }
 
 .traffic-tooltip-content {
