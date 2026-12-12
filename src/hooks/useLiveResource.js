@@ -154,7 +154,9 @@ export const useLiveResource = (fetcher, {
                 const nextSource = resolveSource(result, responseMeta);
                 const nextStatus = resolveStatus(result, responseMeta);
                 const offline = responseMeta?.cache === 'offline';
-                const updatedAt = responseMeta?.updatedAt || (offline ? null : stampedAt);
+                // Seeing an old reading now does not date it now. Undated
+                // stale results (including last-known fallback) stay undated.
+                const updatedAt = responseMeta?.updatedAt || (offline || nextStatus === 'stale' ? null : stampedAt);
                 setData(result);
                 setLastUpdated(updatedAt);
                 setIsStale(offline || nextStatus === 'stale');
