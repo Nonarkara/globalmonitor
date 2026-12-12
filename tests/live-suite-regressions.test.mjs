@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutProblems } from '../scripts/live-suite-check.mjs';
+import { layoutProblems, measureLayout } from '../scripts/live-suite-check.mjs';
+import { chromium } from 'playwright';
 import { THAILAND_BORDER_PROVENANCE, THAILAND_BORDER_GEOJSON } from '../src/data/thailandBorders.js';
 import { regionalBriefingItems } from '../src/utils/briefingRelevance.js';
 
@@ -9,6 +10,22 @@ test('real layout guard rejects title overlap, clipped selector and squeezed map
   assert.deepEqual(layoutProblems(good), []);
   for (const bad of [{titleEscapes:true},{selectWidth:22},{mapShare:.24},{offscreen:['Tools']},{overflow:4}])
     assert.ok(layoutProblems({...good,...bad}).length > 0);
+});
+
+test('a full-size map covered by a nested panel fails the suite gate', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.setContent('<style>.leaflet-container{position:fixed;inset:0}.leaflet-map-pane{position:absolute;inset:0}#panel{position:absolute;inset:0 0 0 20%;background:white}</style><div class="leaflet-container"><div class="leaflet-map-pane"></div></div>');
+    const clear = await measureLayout(page);
+    assert.deepEqual(layoutProblems(clear), []);
+    await page.locator('.leaflet-container').evaluate(map => map.insertAdjacentHTML('beforeend', '<aside id="panel">Sources</aside>'));
+    const covered = await measureLayout(page);
+    assert.equal(covered.mapBoundsShare, clear.mapBoundsShare);
+    assert.ok(layoutProblems(covered).includes('map loses first screen'));
+  } finally {
+    await browser.close();
+  }
 });
 
 test('border reference never manufactures an observation date or live assessment', () => {
