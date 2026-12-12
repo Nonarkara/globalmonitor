@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { mapAperture } from './map-aperture.mjs';
 
 const url = new URL(process.argv[2] || 'http://127.0.0.1:5227/');
 assert.equal(url.hostname, '127.0.0.1', 'use a read-only loopback preview');
@@ -27,22 +28,18 @@ try {
             const r = document.querySelector('.maplibregl-canvas').getBoundingClientRect();
             return r.height > 0 && r.width > 0;
         });
-        const measure = () => page.evaluate(() => {
-            const canvas = document.querySelector('.maplibregl-canvas');
-            let hits = 0;
-            for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++)
-                if (document.elementFromPoint((x+.5)*innerWidth/32, (y+.5)*innerHeight/32) === canvas) hits++;
+        const measure = async () => ({ ...await page.evaluate(mapAperture), ...await page.evaluate(() => {
             const escaped = [...document.querySelectorAll('.header-controls button,.header-controls select')]
                 .filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
                 .filter(el => {
                     const r = el.getBoundingClientRect();
                     return r.left < 0 || r.right > innerWidth + .5 || !el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
                 }).map(el => el.getAttribute('aria-label') || el.textContent);
-            return { share: hits / 1024, mapHeight: Math.round(canvas.getBoundingClientRect().height),
+            return {
                 header: Math.round(document.querySelector('.header-bar').getBoundingClientRect().height),
                 ticker: Math.round(document.querySelector('.news-ticker-wrapper').getBoundingClientRect().height),
                 overflow: document.documentElement.scrollWidth - innerWidth, escaped };
-        });
+        }) });
         const geometry = await measure();
         console.log(width, height, scale, JSON.stringify(geometry));
         if (shots) await page.screenshot({ path: `${shots}/${width}-${height}-${scale}.png` });
@@ -56,7 +53,14 @@ try {
             await page.locator('#map-source-readings .map-legend-item').first().waitFor();
             await page.keyboard.press('Enter');
             assert.equal(await sources.getAttribute('aria-expanded'), 'false');
-            await page.addStyleTag({ content: '.map-legend--traffic[data-narrow-open="false"]{width:196px!important;height:310px!important;min-height:310px!important}' });
+            const plate = page.locator('.map-legend--traffic[data-narrow-open="false"]');
+            await plate.evaluate(element => {
+                // Override the compact shell's important width in the
+                // falsifier; a lower-specificity rule left the plate narrow.
+                for (const [prop, value] of Object.entries({ width: '196px', height: '310px', 'min-height': '310px' })) {
+                    element.style.setProperty(prop, value, 'important');
+                }
+            });
             assert.ok((await measure()).share < .6, 'reinstating the obstructing plate must fail the same gate');
         }
         assert.deepEqual(errors, []);
