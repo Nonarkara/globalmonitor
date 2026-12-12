@@ -4,6 +4,23 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      refresh:
+        type: boolean
+        default: false
+    secrets:
+      AISSTREAM_API_KEY:
+        required: false
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+
+# Both callers share one publisher. A rollback operator must drain this group.
+concurrency:
+  group: asiawatch-production
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -23,11 +40,30 @@ jobs:
       - run: npx --no-install playwright install --with-deps chromium
       - run: npm test
       - run: npm run lint
+      - name: Read active app identity before refreshing data
+        if: inputs.refresh
+        run: node scripts/pages-release.mjs begin
+      - name: Collect AIS snapshot
+        if: inputs.refresh
+        run: npm run refresh:ais
+        env:
+          AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
+      - name: Refresh OpenSky safety snapshot
+        if: inputs.refresh
+        run: npm run refresh:flights
+        env:
+          STRICT_FLIGHT_SNAPSHOT: "1"
       - run: npm run build
         env:
           VITE_API_BASE_URL: ""
       - run: npm audit --audit-level=moderate
+      - name: Check destination, current revision, and artifact
+        id: artifact
+        env:
+          REFRESH_ONLY: ${{ inputs.refresh || false }}
+        run: node scripts/pages-release.mjs verify
       - name: Deploy to Cloudflare Pages
+        if: steps.artifact.outputs.publish == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

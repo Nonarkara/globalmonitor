@@ -33,6 +33,7 @@ try {
     try {
         await fs.access(outputPath);
         console.warn(`Flight refresh failed; preserving existing snapshot: ${error.message}`);
+        if (process.env.STRICT_FLIGHT_SNAPSHOT === '1') process.exitCode = 1;
     } catch {
         console.error(`Flight refresh failed and no snapshot exists: ${error.message}`);
         process.exitCode = 1;
