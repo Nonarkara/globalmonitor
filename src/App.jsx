@@ -29,7 +29,7 @@ import { useEscapeKey } from './hooks/useEscapeKey';
 import './styles/print.css';
 
 const DASHBOARD_VERSION = 'v8.4';
-const DEFAULT_MAP_LAYERS = ['conflicts', 'firms', 'kinetic', 'blackouts', 'range-rings', 'military', 'flights', 'vessels', 'eo-nightlights'];
+const DEFAULT_MAP_LAYERS = ['conflicts', 'firms', 'range-rings', 'military', 'flights', 'vessels', 'eo-nightlights'];
 // Middle East Tactical Kinetic War Room — opens directly on the Levant & Gulf theater
 const DEFAULT_THEATER = 'middleeast';
 const DEFAULT_VIEW_TARGET = { ...REGION_VIEW_STATES[DEFAULT_THEATER] };
