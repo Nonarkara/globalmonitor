@@ -7,7 +7,8 @@ import { airportsCsvToFeatureCollection } from '../scripts/refresh-airports.mjs'
 import { filterMilitaryFlightsPayload } from '../src/services/militaryFlights.js';
 import { sanitizePointCollection } from '../src/utils/geojsonValidate.js';
 import { buildPopupClassName } from '../src/utils/mapPopup.js';
-import { fetchFlightSnapshot } from '../functions/_lib/router.mjs';
+import { fetchFlightSnapshot, handleApiRequest } from '../functions/_lib/router.mjs';
+import { getSharedCache } from '../functions/_lib/cache.mjs';
 
 test('AirLabs records normalize to safe MapLibre points', () => {
     const features = normalizeAirLabsFlights([
@@ -86,6 +87,30 @@ test('flight fallback reads the Pages static asset through context.next', async 
     assert.equal(result.features.length, 50);
     assert.equal(result.meta.stale, true);
     assert.equal(result.meta.liveError, 'throttled');
+});
+
+test('Pages cache ingestion does not become the age of a flight or vessel snapshot', async () => {
+    const cache = getSharedCache();
+    const loadedAt = '2026-12-13T00:00:00Z';
+    const collected = '2026-08-01T00:00:00Z';
+    for (const [path, key, fields, source] of [
+        ['flights', 'flights:v3:global', time => ({ stale: true, collectedAt: time }), 'opensky-snapshot'],
+        ['vessels', 'vessels:v7:global', time => ({ staticSnapshot: true, staticSnapshotAt: time }), 'fixture-snapshot'],
+    ]) {
+        try {
+            for (const time of [collected, null]) {
+                const payload = { type: 'FeatureCollection', features: [], meta: { source, ...fields(time) } };
+                cache.set(key, { payload, updatedAt: loadedAt, expiresAt: Infinity });
+                const response = await handleApiRequest(new Request('https://example.test/api/' + path), {});
+                assert.equal(response.status, 200);
+                assert.equal(response.headers.get('x-tech-status'), 'stale');
+                assert.equal(response.headers.get('x-tech-source'), source);
+                assert.equal(response.headers.get('x-tech-updated-at'), time || '');
+            }
+        } finally {
+            cache.delete(key);
+        }
+    }
 });
 
 test('military fallback stays within the selected theater', () => {

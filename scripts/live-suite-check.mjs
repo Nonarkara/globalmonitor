@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { mapAperture } from './map-aperture.mjs';
 
 export function layoutProblems(m) {
   const problems = [];
@@ -15,16 +16,14 @@ export function layoutProblems(m) {
 }
 
 export async function measureLayout(page) {
-  return page.evaluate(() => {
+  const { share, boundsShare } = await page.evaluate(mapAperture);
+  const chrome = await page.evaluate(() => {
     const visible = e => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
-    const map = document.querySelector('.maplibregl-canvas,.leaflet-container')?.getBoundingClientRect();
     const header = document.querySelector('.header-bar,.hdr')?.getBoundingClientRect();
     const title = document.querySelector('.header-title-lockup')?.getBoundingClientRect();
     const select = document.querySelector('.compact-region-select');
-    const mapH = map ? Math.max(0, Math.min(innerHeight, map.bottom) - Math.max(0, map.top)) : 0;
-    const mapW = map ? Math.max(0, Math.min(innerWidth, map.right) - Math.max(0, map.left)) : 0;
     return { width: innerWidth, height: innerHeight, overflow: document.documentElement.scrollWidth - innerWidth,
-      mapShare: mapH * mapW / (innerWidth * innerHeight), headerHeight: header?.height,
+      headerHeight: header?.height,
       titleEscapes: Boolean(header && title?.width > 0 && title?.height > 0 && (title.top < header.top - 1 || title.bottom > header.bottom + 1)),
       selectWidth: visible(select) ? select.getBoundingClientRect().width : 0,
       offscreen: [...document.querySelectorAll('.header-controls button,.header-controls select,.tabs .tab,#mob-nav button')]
@@ -32,13 +31,14 @@ export async function measureLayout(page) {
         .map(e => e.getAttribute('aria-label') || e.textContent.trim()),
       failed: /Something went wrong|Map failed to render/.test(document.body.innerText) };
   });
+  return { ...chrome, mapShare: share, mapBoundsShare: boundsShare };
 }
 
 export async function verifySuiteTarget(url, name, out = '.qa/live-suite-release') {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
   const page = await context.newPage();
-  const errors = [], measurements = [], wrongApiRequests = [];
+  const errors = [], measurements = [], wrongApiRequests = [], missingShots = [];
   page.on('request', request => {
     const target = new URL(request.url());
     if (target.hostname === 'nonarkara.github.io' && target.pathname.startsWith('/api/')) wrongApiRequests.push(target.pathname);
@@ -69,7 +69,10 @@ export async function verifySuiteTarget(url, name, out = '.qa/live-suite-release
       const m = await measureLayout(page);
       assert.deepEqual(layoutProblems(m), [], `${name} ${width}px: ${JSON.stringify(m)}`);
       measurements.push(m);
-      if ([320,390,768,1024,1440].includes(width)) await page.screenshot({ path: `${out}/${name}-${width}.png` });
+      if ([320,390,768,1024,1440].includes(width)) {
+        await page.screenshot({ path: `${out}/${name}-${width}.png`, timeout: 15000 })
+          .catch(error => missingShots.push({ width, reason: error.name }));
+      }
     }
     // Falsify the actual rendered guard, not a separate toy assertion.
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -83,7 +86,7 @@ export async function verifySuiteTarget(url, name, out = '.qa/live-suite-release
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(wrongApiRequests, [], 'GitHub Pages cannot serve the application API');
-    return { name, url, status: response.status(), checked: widths.length, measurements, errors, wrongApiRequests, mutation: 'caught' };
+    return { name, url, status: response.status(), checked: widths.length, measurements, errors, wrongApiRequests, missingShots, mutation: 'caught' };
   } finally { await context.close(); await browser.close(); }
 }
 

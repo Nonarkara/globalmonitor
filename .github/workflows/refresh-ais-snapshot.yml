@@ -1,5 +1,6 @@
-# Refresh static AIS snapshot and redeploy — Cloudflare Workers cannot collect AIS via WebSocket.
-# Requires repository secret: AISSTREAM_API_KEY
+# Refresh static AIS and OpenSky snapshots through the AsiaWatch publisher.
+# Cloudflare Workers cannot collect this AIS WebSocket stream directly.
+# Keep the existing cadence; refresh does not grant separate upload authority.
 name: Refresh AIS snapshot
 
 on:
@@ -13,29 +14,16 @@ permissions:
 
 jobs:
   refresh-deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci || npm install
-      - name: Collect AIS snapshot (30s)
-        run: npm run refresh:ais
-        env:
-          AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
-      - name: Refresh OpenSky safety snapshot
-        run: npm run refresh:flights
-      - run: npm run build
-        env:
-          VITE_API_BASE_URL: ""
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Runs every 15 min from the default branch (main = Asia build).
-          # Project name must match wrangler.toml, or this cron overwrites
-          # the flagship at globalmonitor.nonarkara.org 96 times a day.
-          command: pages deploy dist --project-name=asiawatch --branch=main
+    if: github.ref == 'refs/heads/main'
+    # Do not add checkout/build/upload steps here. A scheduled run would
+    # otherwise be an independent app release up to 96 times per day.
+    # The called workflow serializes all publishers and rejects a stale SHA.
+    # The first guarded main release must publish a release identity before
+    # this workflow can collect data. No identity means fail closed.
+    uses: ./.github/workflows/cloudflare-pages.yml
+    with:
+      refresh: true
+    secrets:
+      AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

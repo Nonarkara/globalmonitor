@@ -491,7 +491,10 @@ export async function handleApiRequest(request, env, next) {
             // from the classic branch, which already refused to).
             return jsonResponse(result.payload, 200, {
                 ...result.meta,
-                status: result.payload?.meta?.stale ? 'stale' : (result.meta?.status || 'live')
+                status: result.payload?.meta?.stale ? 'stale' : (result.meta?.status || 'live'),
+                updatedAt: result.payload?.meta?.source === 'opensky-snapshot'
+                    ? result.payload.meta.collectedAt || null
+                    : result.meta.updatedAt,
             });
         }
 
@@ -540,7 +543,7 @@ export async function handleApiRequest(request, env, next) {
                     status: payload.meta?.connected ? 'live' : (payload.meta?.requiresKey && !payload.meta?.staticSnapshot ? 'unconfigured' : 'stale'),
                     source: payload.meta?.source,
                     cache: 'hit',
-                    updatedAt: payload.meta?.staticSnapshot ? (payload.meta?.staticSnapshotAt || cached.updatedAt) : cached.updatedAt,
+                    updatedAt: payload.meta?.staticSnapshot ? payload.meta?.staticSnapshotAt : cached.updatedAt,
                 });
             }
 
@@ -560,7 +563,8 @@ export async function handleApiRequest(request, env, next) {
                 return jsonResponse(cached.payload, 200, {
                     status: 'stale',
                     cache: 'stale-hold',
-                    updatedAt: cached.updatedAt,
+                    source: cached.payload.meta?.source,
+                    updatedAt: cached.payload.meta?.staticSnapshot ? cached.payload.meta?.staticSnapshotAt : cached.updatedAt,
                 });
             } else {
                 recordHealth(cacheKey, false, payload.meta?.aisError || 'empty vessel snapshot');
@@ -570,7 +574,7 @@ export async function handleApiRequest(request, env, next) {
                 status: payload.meta?.connected ? 'live' : (payload.meta?.requiresKey && !payload.meta?.staticSnapshot ? 'unconfigured' : 'stale'),
                 source: payload.meta?.source,
                 cache: usable ? 'miss' : 'bypass',
-                updatedAt: payload.meta?.staticSnapshot ? (payload.meta?.staticSnapshotAt || payload.meta?.fetchedAt) : payload.meta?.fetchedAt,
+                updatedAt: payload.meta?.staticSnapshot ? payload.meta?.staticSnapshotAt : payload.meta?.fetchedAt,
             });
         }
 
