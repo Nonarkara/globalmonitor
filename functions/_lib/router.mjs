@@ -332,6 +332,13 @@ export async function handleApiRequest(request, env, next) {
             // The FIRMS band follows the theater on screen; it used to be pinned
             // to the Middle East regardless of what the client asked for.
             const theater = url.searchParams.get('theater') || 'middleeast';
+            // The index reads the ticker and markets caches. A cold isolate has
+            // neither, which reported "NO DATA" for a system that was fine:
+            // warm them first (cache hits when the client already did).
+            await Promise.allSettled([
+                useCached('ticker:default', 180000, () => fetchTickerPayload(null), (p) => Array.isArray(p) && p.length > 0),
+                useCached('markets', 60000, () => fetchMarketPayload(), (p) => Array.isArray(p) && p.length > 0),
+            ]);
             const payload = computeEscalation(cache, theater);
             // A null score means every upstream was silent — don't stamp that 'live'.
             return jsonResponse(payload, 200, {
