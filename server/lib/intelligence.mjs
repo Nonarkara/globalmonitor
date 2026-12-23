@@ -87,10 +87,20 @@ export const resolvePublisher = (name = '', link = '') => {
 
 const normalizeTitle = (value = '') => value.toLowerCase().replace(/https?:\/\/\S+/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
+// An item with no readable date has no date. It used to be stamped "now",
+// which turned every undated item into breaking news.
 const resolveDate = (value) => {
-    if (!value) return new Date();
+    if (!value) return null;
     const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+/** A ticker is the last few days, not an archive: search feeds return
+    months-old stories (median delivered age was 36 days, oldest 163). */
+export const MAX_NEWS_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const isCurrentNews = (item, now = Date.now()) => {
+    const t = item?.pubDate instanceof Date ? item.pubDate.getTime() : NaN;
+    return Number.isFinite(t) && now - t <= MAX_NEWS_AGE_MS && t - now < 60 * 60 * 1000;
 };
 
 const makeSourceWindow = (activeSourceIds, filterFn, limit = 4) => {
@@ -253,10 +263,11 @@ const fetchFeedItems = async (source) => {
     }
 };
 
-const mergeAndRankItems = (items, sourceIndex, focusTags = [], limit = 15) => {
+export const mergeAndRankItems = (items, sourceIndex, focusTags = [], limit = 15) => {
     const seenTitles = new Set();
 
     return items
+        .filter((item) => isCurrentNews(item))
         .map((item) => {
             const source = sourceIndex.get(item.sourceId) || { trustScore: 8, name: item.source };
             return scoreFeedItem(item, source, focusTags);

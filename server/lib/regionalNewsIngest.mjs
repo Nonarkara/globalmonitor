@@ -159,7 +159,8 @@ export const parseRssItems = (xml, max = 6, defaultSource = 'News') => {
                 title,
                 link,
                 source: source || defaultSource,
-                pubDate: pubDate ? new Date(pubDate) : new Date()
+                // No readable date means no date, never "now".
+                pubDate: pubDate && !Number.isNaN(new Date(pubDate).getTime()) ? new Date(pubDate) : null
             });
         }
     }
@@ -337,7 +338,10 @@ export const ingestRegionalNews = async (region, code) => {
         ...urgent.map((it) => ({ ...it, tag: 'urgent' }))
     ];
     const seen = new Set();
+    const horizon = Date.now() - 14 * 86400_000;
     const deduped = merged.filter((it) => {
+        const t = it.pubDate?.getTime?.();
+        if (!Number.isFinite(t) || t < horizon) return false;
         if (seen.has(it.link)) return false;
         seen.add(it.link);
         return true;
