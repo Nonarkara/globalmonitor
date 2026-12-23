@@ -165,7 +165,9 @@ async function getGlobalAisFeatures(apiKey, origin, next) {
     const staticResult = await loadStaticAisSnapshot(origin, next);
     staticCache = staticResult.cache;
     staticMeta = staticResult.meta;
-    if (staticResult.features.length > 0) {
+    // A snapshot whose every position is stale is not a snapshot worth serving:
+    // fall through to the live REST feed instead of drawing an empty sea.
+    if (dropStalePositions(staticResult.features).length > 0) {
         features = staticResult.features;
         aisSource = resolveSnapshotAisSource(staticMeta, features);
     } else if (staticResult.error) {
@@ -272,7 +274,7 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
         }
     } else {
         const staticResult = await loadStaticAisSnapshot(origin, next);
-        if (staticResult.features.length > 0) {
+        if (dropStalePositions(staticResult.features).length > 0) {
             aisFeatures = staticResult.features;
             staticMeta = staticResult.meta;
             aisSource = resolveSnapshotAisSource(staticMeta, aisFeatures);
