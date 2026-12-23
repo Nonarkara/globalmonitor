@@ -15,6 +15,7 @@ import { fetchInfrastructure } from '../services/infrastructure';
 import { fetchAirportLocations } from '../services/airports.js';
 import { fetchFlights } from '../services/flights.js';
 import { fetchVessels } from '../services/vessels.js';
+import { usesAxiomOverwatch, vesselSourceLabel as describeVesselSource } from '../utils/vesselLabel.js';
 import { fetchRainviewerTiles } from '../services/rainviewer.js';
 import { fetchAcledEvents } from '../services/acled.js';
 import { useLiveResource } from '../hooks/useLiveResource';
@@ -56,14 +57,6 @@ const moduleTrafficSession = {
     flightsMeta: { capped: false, total: 0 },
     vessels: null,
     vesselsMeta: { capped: false, total: 0 },
-};
-
-const formatVesselSourceLabel = (meta) => {
-    if (meta?.aisSource === 'axiom-overwatch' || meta?.source?.includes('axiom-overwatch')) {
-        return 'Axiom Overwatch';
-    }
-    if (meta?.aisSource === 'static-snapshot') return 'AIS snapshot';
-    return meta?.source?.replace('aisstream.io', 'AIS')?.replace('vesselfinder-fleet', 'fleet') || 'AIS';
 };
 
 const HOVER_LAYERS = [
@@ -893,7 +886,7 @@ const MapContainer = ({
         const { collection, capped, totalInView } = spreadSamplePointCollection(sanitized, TRAFFIC_SESSION_MAX_VESSELS);
         return {
             collection,
-            meta: { capped, total: totalInView, observedAt: trafficObservationAt(globalVesselsData?.meta), sourceMeta: globalVesselsData?.meta }
+            meta: { capped, total: totalInView, sourceMeta: globalVesselsData?.meta }
         };
     }, [globalVesselsData]);
 
@@ -928,9 +921,8 @@ const MapContainer = ({
         : (flightsResource.isLoading ? 'Loading ADS-B…' : (flightsResource.isStale ? 'ADS-B stale' : 'ADS-B'));
     const vesselsNeedKey = globalVesselsData?.meta?.requiresKey;
     const vesselMeta = vesselsSnapshot.meta.sourceMeta || globalVesselsData?.meta;
-    const vesselSourceLabel = `${formatVesselSourceLabel(vesselMeta)} · capture ${observationAge(vesselsSnapshot.meta.observedAt || trafficObservationAt(vesselMeta))}`;
-    const axiomOverwatchActive = vesselMeta?.aisSource === 'axiom-overwatch'
-        || vesselMeta?.source?.includes('axiom-overwatch');
+    const vesselSourceLabel = describeVesselSource(vesselMeta);
+    const axiomOverwatchActive = usesAxiomOverwatch(vesselMeta);
     // FIRMS and ACLED sit on the same map as traffic with no provenance line of
     // their own. Same format as the traffic rows: count · source · age.
     // Was referenced below but never defined on this branch — a live FIRMS
@@ -2043,6 +2035,10 @@ const MapContainer = ({
                                             <span>{Math.round(p.course)}°</span>
                                         </div>
                                         <div className="traffic-tooltip-row">
+                                            <span>Last heard</span>
+                                            <span>{ageLabel(p.timestamp) || 'time unknown'}</span>
+                                        </div>
+                                        <div className="traffic-tooltip-row">
                                             <span>MMSI</span>
                                             <span>{p.mmsi}</span>
                                         </div>
@@ -2153,7 +2149,7 @@ const MapContainer = ({
                 >
                     <span
                         className="map-legend-line"
-                        style={{ background: globalVesselCount > 0 ? '#22c55e' : 'rgba(245,158,11,0.35)' }}
+                        style={{ background: vesselMeta?.connected ? '#22c55e' : 'rgba(245,158,11,0.35)' }}
                     />
                     <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: '14ch', display: 'inline-block' }}>
                         {visibleVesselCount > 0
