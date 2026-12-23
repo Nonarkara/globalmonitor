@@ -110,7 +110,7 @@ const BraunManualModal = ({ isOpen, onClose, theaters = 'Southeast Asia, East As
                         <div style={{ marginBottom: '25px' }}>
                             <div style={{ fontWeight: 700, fontSize: 'var(--type-body)', marginBottom: '4px', textTransform: 'uppercase' }}>2.2 Live Traffic</div>
                             <div style={{ fontSize: 'var(--type-body)', lineHeight: 1.5, color: '#333' }}>
-                                Flights and vessels are tracked in real-time. Zoom in to view individual object icons and movement vectors.
+                                Flights and vessels are shown where they were last heard; the Sources panel gives their age. Zoom in to view individual object icons and movement vectors.
                             </div>
                         </div>
 
