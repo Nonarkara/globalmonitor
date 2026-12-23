@@ -1175,7 +1175,8 @@ const MapContainer = ({
     const vesselMeta = globalVesselsData?.meta;
     const vesselSourceLabel = vesselsResource.error && !globalVesselCount
         ? 'AIS feed unavailable'
-        : formatVesselSourceLabel(vesselMeta);
+        : formatVesselSourceLabel(vesselMeta)
+            + (vesselMeta?.staleDropped > 0 ? ` · ${vesselMeta.staleDropped.toLocaleString('en-US')} older than ${vesselMeta.maxPositionAgeHours} h not shown` : '');
     const axiomOverwatchActive = vesselMeta?.aisSource === 'axiom-overwatch'
         || vesselMeta?.source?.includes('axiom-overwatch');
     // FIRMS and ACLED sit on the same map as traffic with no provenance line of
@@ -3000,9 +3001,15 @@ const MapContainer = ({
                                             <span>{Math.round(p.course)}°</span>
                                         </div>
                                         <div className="traffic-tooltip-row">
-                                            <span>MMSI</span>
-                                            <span>{p.mmsi}</span>
+                                            <span>{p.imo ? 'IMO' : 'MMSI'}</span>
+                                            <span>{p.imo || p.mmsi}</span>
                                         </div>
+                                        {Number.isFinite(Date.parse(p.timestamp)) && (
+                                            <div className="traffic-tooltip-row">
+                                                <span>Last report</span>
+                                                <span>{ageLabel(p.timestamp)}</span>
+                                            </div>
+                                        )}
                                     </div>
                                 );
                             })()}

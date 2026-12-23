@@ -118,23 +118,36 @@ test('escalation: an empty cache is NO DATA, not a green zero', () => {
     assert.equal(payload.availableMax, 0);
 });
 
+test('escalation: live fires in an Asian theater are not conflict signal', () => {
+    const cache = new Map();
+    const fires = { features: Array.from({ length: 50 }, () => ({ properties: { confidence: 'high' } })), meta: { source: 'nasa-firms-public-24h' } };
+    cache.set('firms:indopacific', { payload: fires });
+    cache.set('markets', { payload: [{ symbol: 'Gold', changePerc: '0.1%' }] });
+    const asia = computeEscalation(cache, 'indopacific');
+    assert.equal(asia.components.firms, 0);
+    assert.equal(asia.sourceHealth.firms, 'not-applicable');
+    assert.ok(asia.availableMax <= 70, 'the fires band is not scored out of');
+    cache.set('firms:middleeast', { payload: fires });
+    assert.ok(computeEscalation(cache, 'middleeast').components.firms > 0);
+});
+
 test('escalation: demo/sample fires contribute nothing and the band reads sample; the band follows the theater', () => {
     const cache = new Map();
     const fires = { features: Array.from({ length: 20 }, () => ({ properties: { confidence: 'high' } })), meta: { source: 'sample-data' } };
-    cache.set('firms:thailand', { payload: fires });
+    cache.set('firms:middleeast', { payload: fires });
     cache.set('ticker:x', { payload: [{ tags: ['strikes'], pubDate: new Date().toISOString() }] });
 
-    const scoredAsMiddleEast = computeEscalation(cache, 'middleeast');
-    assert.equal(scoredAsMiddleEast.sourceHealth.firms, 'offline', 'firms:middleeast is not in the cache');
+    const scoredAsGlobal = computeEscalation(cache, 'global');
+    assert.equal(scoredAsGlobal.sourceHealth.firms, 'offline', 'firms:global is not in the cache');
 
-    const scoredAsThailand = computeEscalation(cache, 'thailand');
-    assert.equal(scoredAsThailand.sourceHealth.firms, 'sample');
-    assert.equal(scoredAsThailand.components.firms, 0, 'sample fires never score');
-    assert.equal(scoredAsThailand.theater, 'thailand');
-    assert.ok(scoredAsThailand.availableMax < 100, 'a partly-dark index is scored out of what reported');
+    const scored = computeEscalation(cache, 'middleeast');
+    assert.equal(scored.sourceHealth.firms, 'sample');
+    assert.equal(scored.components.firms, 0, 'sample fires never score');
+    assert.equal(scored.theater, 'middleeast');
+    assert.ok(scored.availableMax < 100, 'a partly-dark index is scored out of what reported');
 
-    cache.set('firms:thailand', { payload: { ...fires, meta: { source: 'nasa-firms-live' } } });
-    const live = computeEscalation(cache, 'thailand');
+    cache.set('firms:middleeast', { payload: { ...fires, meta: { source: 'nasa-firms-live' } } });
+    const live = computeEscalation(cache, 'middleeast');
     assert.equal(live.sourceHealth.firms, 'live');
     assert.ok(live.components.firms > 0);
 });

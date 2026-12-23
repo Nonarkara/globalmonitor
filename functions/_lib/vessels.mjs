@@ -7,6 +7,25 @@ const AIS_CACHE_KEY = 'vessels:ais:global:v3';
 const MAX_CLIENT_VESSELS = 1200;
 const FLEET_SOURCE = 'vesselfinder-fleet';
 
+/**
+ * A ship's last report is a position only for as long as it is recent. The
+ * upstream "latest positions" feed returns the last report ever received, so
+ * a ship that went dark months ago was drawn as if it were there now (median
+ * delivered age was 16 days, the oldest 256). Anything older than the window,
+ * or without a usable timestamp, is not delivered; the count is reported.
+ * Fleet vessels are the owner's own tracked set and are pinned regardless.
+ */
+export const MAX_POSITION_AGE_MS = 48 * 60 * 60 * 1000;
+export const dropStalePositions = (features, now = Date.now(), maxAgeMs = MAX_POSITION_AGE_MS) => {
+    const fresh = [];
+    for (const feature of features) {
+        if (feature.properties?.source === FLEET_SOURCE) { fresh.push(feature); continue; }
+        const reported = Date.parse(feature.properties?.timestamp);
+        if (Number.isFinite(reported) && now - reported <= maxAgeMs && reported - now < 10 * 60 * 1000) fresh.push(feature);
+    }
+    return fresh;
+};
+
 const sampleForClient = (features, max = MAX_CLIENT_VESSELS) => {
     if (features.length <= max) return features;
 
@@ -276,7 +295,9 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
     }
 
     const merged = mergeFeatures(fleet, aisFeatures);
-    const filtered = filterByTheater(merged, theater);
+    const inTheater = filterByTheater(merged, theater);
+    const filtered = dropStalePositions(inTheater);
+    const staleDropped = inTheater.length - filtered.length;
     const clientFeatures = sampleForClient(filtered);
     const theaterAisCount = filterByTheater(aisFeatures, theater).length;
     const sources = [];
@@ -296,6 +317,8 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
         meta: {
             count: filtered.length,
             deliveredCount: clientFeatures.length,
+            staleDropped,
+            maxPositionAgeHours: MAX_POSITION_AGE_MS / 3600000,
             sampled: clientFeatures.length < filtered.length,
             fetchedAt: new Date().toISOString(),
             source: sources.length ? sources.join('+') : 'none',

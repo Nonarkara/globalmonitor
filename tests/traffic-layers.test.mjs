@@ -164,3 +164,19 @@ test('live military ingestion tags features with the selected theater', async ()
         global.fetch = originalFetch;
     }
 });
+
+test('vessel positions older than the freshness window are not delivered as current', async () => {
+    const { dropStalePositions, MAX_POSITION_AGE_MS } = await import('../functions/_lib/vessels.mjs');
+    const now = Date.parse('2026-12-24T00:00:00Z');
+    const at = (ms, extra = {}) => ({ properties: { timestamp: new Date(now - ms).toISOString(), ...extra } });
+    const kept = dropStalePositions([
+        at(60_000),
+        at(MAX_POSITION_AGE_MS - 1000),
+        at(MAX_POSITION_AGE_MS + 1000),
+        at(16 * 24 * 3600_000),
+        { properties: {} },
+        { properties: { timestamp: 'not a date' } },
+        at(3600_000 * 24 * 40, { source: 'vesselfinder-fleet' }),
+    ], now);
+    assert.equal(kept.length, 3, 'two recent ships and the pinned fleet vessel');
+});

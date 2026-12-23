@@ -21,6 +21,12 @@ const getLevel = (score) => {
     return { level: 'green', label: 'LOW' };
 };
 
+// Thermal detections are only a conflict signal where the fires ARE the
+// conflict (shelling, burning infrastructure). Across South-East Asia the same
+// detections are overwhelmingly crop and forest burning, so counting them put
+// Indo-Pacific permanently at "ELEVATED" with zero strike signal.
+const FIRES_ARE_CONFLICT_SIGNAL = new Set(['middleeast', 'global', 'worldwide']);
+
 const STRIKE_TAGS = ['strikes', 'conflict', 'nuclear', 'airspace', 'naval', 'proxy'];
 const CRITICAL_TAGS = ['strikes', 'nuclear', 'airspace'];
 
@@ -36,7 +42,8 @@ export const computeEscalation = (serverCache, theater = 'middleeast') => {
     const firmsSource = firmsEntry?.payload?.meta?.source || '';
     const firmsFeatures = firmsEntry?.payload?.features || [];
     const isSampleData = /sample|fallback|demo|no_[a-z_]*key/i.test(firmsSource);
-    if (firmsFeatures.length && !isSampleData) {
+    const firesApply = FIRES_ARE_CONFLICT_SIGNAL.has(theater);
+    if (firesApply && firmsFeatures.length && !isSampleData) {
         const highConf = firmsFeatures.filter(
             f => f.properties?.confidence === 'high' || f.properties?.confidence === 'h'
         ).length;
@@ -122,7 +129,7 @@ export const computeEscalation = (serverCache, theater = 'middleeast') => {
     // Track source health. An empty feature list is 'offline', not 'live' —
     // a truthy empty array must not read as a feed that answered.
     const sourceHealth = {
-        firms: firmsFeatures.length ? (isSampleData ? 'sample' : 'live') : 'offline',
+        firms: !firesApply ? 'not-applicable' : firmsFeatures.length ? (isSampleData ? 'sample' : 'live') : 'offline',
         news: allNewsItems.length > 0 ? 'live' : 'offline',
         markets: Array.isArray(marketsEntry?.payload) && marketsEntry.payload.length > 0 ? 'live' : 'offline',
         briefings: strikeScore > 0 ? 'live' : 'no-data'
