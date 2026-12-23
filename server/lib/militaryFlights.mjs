@@ -23,26 +23,30 @@ const THEATER_BOUNDS = {
 const inBounds = (lat, lon, bounds) =>
     lat >= bounds.lamin && lat <= bounds.lamax && lon >= bounds.lomin && lon <= bounds.lomax;
 
-const classifyRole = (type = '', desc = '', callsign = '') => {
-    const t = (type || '').toUpperCase();
-    const d = (desc || '').toUpperCase();
-    const c = (callsign || '').toUpperCase();
+// ICAO type designators are matched whole, never by substring: "C5" used to
+// match the Cessna Citation 560 ("C560"), "SU" any type containing those
+// letters, "E2" the Embraer E290 airliner. Each pattern is anchored.
+const TYPE_ROLES = [
+    ['Airborne Early Warning & Control (AWACS)', '#f59e0b', /^(E3[A-Z]{0,2}|E2[A-D]?|E737|A50|KJ\d{3,4})$/],
+    ['Aerial Refueling Tanker', '#f97316', /^(K35[A-Z]|KC10|KC46|KC135|IL78|A332MRTT)$/],
+    ['Maritime Surveillance & ISR / Recon', '#06b6d4', /^(P8[A-Z]?|P3[A-Z]?|MQ9|Q9|RQ4|Q4|U2|R135|RC135|E8|E8C)$/],
+    ['Strategic Transport & Logistics', '#3b82f6', /^(C17|C130|C30J|C5M?|A400|IL76|V22|A124)$/],
+    ['Combat & Air Defense Patrol', '#ef4444', /^((F15|F16|F18|F22|F35)[A-Z]?|FA18|EUFI|TYPH|JAS39|GRIP|RFAL|SU\d{2}[A-Z]?|MIG\d{2}[A-Z]?)$/],
+];
+const DESC_ROLES = [
+    ['Airborne Early Warning & Control (AWACS)', '#f59e0b', /AWACS|\bAEW\b/],
+    ['Aerial Refueling Tanker', '#f97316', /MRTT|TANKER/],
+    ['Maritime Surveillance & ISR / Recon', '#06b6d4', /RECON|PATROL/],
+];
+const TANKER_CALLSIGN = /^(SHELL|MOBIL|PETRO)\d/;
 
-    if (t.includes('E3') || t.includes('E2') || t.includes('A50') || t.includes('KJ') || d.includes('AWACS') || d.includes('AEW')) {
-        return { role: 'Airborne Early Warning & Control (AWACS)', color: '#f59e0b' };
-    }
-    if (t.includes('K35') || t.includes('KC') || t.includes('MRTT') || t.includes('IL78') || c.startsWith('SHELL') || c.startsWith('MOB') || c.startsWith('PETRO')) {
-        return { role: 'Aerial Refueling Tanker', color: '#f97316' };
-    }
-    if (t.includes('P8') || t.includes('P3') || t.includes('MQ9') || t.includes('RQ4') || t.includes('U2') || t.includes('RC135') || d.includes('RECON') || d.includes('PATROL')) {
-        return { role: 'Maritime Surveillance & ISR / Recon', color: '#06b6d4' };
-    }
-    if (t.includes('C17') || t.includes('C130') || t.includes('C30J') || t.includes('A400') || t.includes('IL76') || t.includes('C5') || t.includes('V22')) {
-        return { role: 'Strategic Transport & Logistics', color: '#3b82f6' };
-    }
-    if (t.includes('F15') || t.includes('F16') || t.includes('F18') || t.includes('F22') || t.includes('F35') || t.includes('JAS39') || t.includes('TYPH') || t.includes('SU') || t.includes('MIG')) {
-        return { role: 'Combat & Air Defense Patrol', color: '#ef4444' };
-    }
+export const classifyRole = (type = '', desc = '', callsign = '') => {
+    const t = String(type || '').toUpperCase().trim();
+    const d = String(desc || '').toUpperCase();
+    const c = String(callsign || '').toUpperCase().trim();
+    for (const [role, color, re] of TYPE_ROLES) if (re.test(t)) return { role, color };
+    if (TANKER_CALLSIGN.test(c)) return { role: 'Aerial Refueling Tanker', color: '#f97316' };
+    for (const [role, color, re] of DESC_ROLES) if (re.test(d)) return { role, color };
     return { role: 'Military / Government Mission', color: '#f59e0b' };
 };
 
