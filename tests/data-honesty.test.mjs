@@ -201,3 +201,16 @@ test('COG probe only reaches allow-listed HTTPS imagery hosts', async () => {
     assert.equal(rejected.accessible, false);
     assert.equal(rejected.error, 'host not allowed');
 });
+
+test('news ranking: undated and months-old items never reach the ticker', async () => {
+    const { mergeAndRankItems } = await import('../server/lib/intelligence.mjs');
+    const now = Date.now();
+    const item = (title, pubDate) => ({ title, link: `https://x.test/${title}`, pubDate, source: 'T', sourceId: 's' });
+    const out = mergeAndRankItems([
+        item('fresh one', new Date(now - 3600_000)),
+        item('five months old', new Date(now - 150 * 86400_000)),
+        item('undated', null),
+        item('from the future', new Date(now + 5 * 86400_000)),
+    ], new Map([['s', { trustScore: 8 }]]));
+    assert.deepEqual(out.map((i) => i.title), ['fresh one']);
+});
