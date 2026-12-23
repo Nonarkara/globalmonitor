@@ -296,6 +296,24 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
         }
     }
 
+    // A thin or stale source (a few hundred live-WS reports from elsewhere, a
+    // months-old snapshot) can leave the requested theater empty. Ask the
+    // Overwatch REST feed, which carries recent positions for the whole world.
+    if (dropStalePositions(filterByTheater(aisFeatures, theater)).length === 0 && aisSource !== 'axiom-overwatch') {
+        const axiomResult = await fetchAxiomGlobalSnapshot();
+        if (axiomResult.features?.length > 0) {
+            aisFeatures = axiomResult.features;
+            aisSource = 'axiom-overwatch';
+            aisError = null;
+            staticMeta = {
+                collectedAt: axiomResult.meta?.updated_at ?? new Date().toISOString(),
+                vesselCount: axiomResult.features.length,
+                source: 'axiom-overwatch.io',
+                truncated: axiomResult.truncated ?? false,
+            };
+        }
+    }
+
     const merged = mergeFeatures(fleet, aisFeatures);
     const inTheater = filterByTheater(merged, theater);
     const filtered = dropStalePositions(inTheater);
