@@ -2,9 +2,9 @@
  * Open Waters AIS — live ship positions from volunteer shore receivers (REST).
  * Docs: https://openwaters.io/api/ais/ · credit: https://openwaters.io/ais/faq/license/
  *
- * Off unless OPENWATERS_TOKEN is set. Its free tier is for non-commercial use only,
- * and work for a business or an agency needs a paid plan, so reading it without an
- * account is a decision for the owner, not a default.
+ * Off unless OPENWATERS_TOKEN is set. The free tier covers a free, ad-free open-source
+ * app but not an agency's website, and this site is publicly funded, so it stays off
+ * until they confirm: https://openwaters.io/terms/commercial-use/ (no paid plans here).
  */
 import { mapShipTypeCategory } from './shipTypes.mjs';
 
