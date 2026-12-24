@@ -1017,7 +1017,7 @@ const MapContainer = ({
         isUsable: hasFeatureData
     });
     const vesselsResource = useLiveResource(useCallback(() => fetchVessels(TRAFFIC_THEATER), []), {
-        cacheKey: `map:vessels:${TRAFFIC_THEATER}`,
+        // No cacheKey: fetchVessels keeps the one saved copy, and it expires.
         enabled: activeLayers.includes('vessels'),
         freezeAfterLoad: true,
         isUsable: hasFeatureData,
