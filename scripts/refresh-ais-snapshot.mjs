@@ -1,16 +1,15 @@
 #!/usr/bin/env node
 /**
  * Collect AIS vessels and write static snapshot for Cloudflare Pages.
- * Primary: aisstream.io WebSocket (Node). Fallback: Axiom Overwatch REST (no key).
+ * Source: aisstream.io WebSocket (Node). Never Axiom Overwatch: this file is public.
  *
  * Usage: node scripts/refresh-ais-snapshot.mjs
- * Requires: AISSTREAM_API_KEY in .env.local (optional if Axiom fallback succeeds)
+ * Requires: AISSTREAM_API_KEY in .env.local
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AIS_BOXES_BY_THEATER, fetchAisSnapshotWithRetry } from '../functions/_lib/aisSnapshot.mjs';
-import { fetchAxiomGlobalSnapshot } from '../server/lib/axiomOverwatch.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -36,7 +35,7 @@ loadEnvFile('.env');
 
 const apiKey = process.env.AISSTREAM_API_KEY || '';
 let features = [];
-let source = 'axiom-overwatch.io';
+let source = null;
 let rawSeen = null;
 let collectMs = null;
 
@@ -49,26 +48,12 @@ const countInAsia = (list) => list.filter((f) => {
 }).length;
 const MIN_ASIA_VESSELS = 500;
 
-// Axiom Overwatch first. It is a plain REST pull with no key, and it returns a
-// genuinely global set — measured 2026-08-19: 60,283 vessels, 19,062 of them in
-// the Asia box, lon -180..180.
-//
-// aisstream is the fallback, not the primary, because its free feed follows
-// terrestrial receiver density rather than the map: a 180s global subscription on
-// 2026-08-18 collected 7,067 vessels spanning lon -90..42 — the Atlantic basin,
-// nothing east of Egypt, zero in Asia. That snapshot would have emptied the map.
-console.log('[refresh-ais-snapshot] Fetching Axiom Overwatch REST…');
-const axiom = await fetchAxiomGlobalSnapshot();
-features = axiom.features || [];
-if (features.length > 0) {
-    console.log(`[refresh-ais-snapshot] Axiom returned ${features.length} vessels, ${countInAsia(features)} in Asia (truncated=${axiom.truncated})`);
-} else {
-    console.warn('[refresh-ais-snapshot] Axiom empty:', axiom.error || 'unknown');
-}
-
+// Axiom Overwatch is not asked: its suppliers do not let it pass positions on, and
+// this file is public. That leaves aisstream, whose free feed follows receiver
+// density: 7,067 vessels on 2026-08-18, none in Asia. Hence the floor above.
 if (countInAsia(features) < MIN_ASIA_VESSELS && apiKey.length >= 8) {
     collectMs = Number(process.env.AIS_COLLECT_MS) || 180_000;
-    console.log(`[refresh-ais-snapshot] Falling back to aisstream WebSocket (${collectMs / 1000}s)…`);
+    console.log(`[refresh-ais-snapshot] Collecting from aisstream WebSocket (${collectMs / 1000}s)…`);
     const result = await fetchAisSnapshotWithRetry(apiKey, {
         boundingBoxes: AIS_BOXES_BY_THEATER.indopacific,
         timeoutMs: collectMs,
