@@ -1,6 +1,7 @@
 import { fetchAxiomGlobalSnapshot } from './axiomOverwatch.mjs';
 import { fetchFleetVessels, getVesselFinderConfig } from '../../server/lib/vesselFinder.mjs';
 import { AIS_BOXES_BY_THEATER, fetchAisSnapshotWithRetry } from './aisSnapshot.mjs';
+import { summarizeObservations } from '../../server/lib/vesselAge.mjs';
 import { getSharedCache } from './cache.mjs';
 
 const AIS_CACHE_KEY = 'vessels:ais:global:v3';
@@ -46,8 +47,8 @@ const sampleForClient = (features, max = MAX_CLIENT_VESSELS) => {
 const STATIC_SNAPSHOT_PATH = '/data/ais/ais-snapshot.json';
 const AIS_CACHE_TTL_MS = 15 * 60 * 1000;
 const AIS_STALE_HOLD_MS = 30 * 60 * 1000;
-/** CF Pages Workers open AIS WebSocket but receive zero frames — static snapshot only. */
-const IS_CF_WORKER = typeof navigator === 'undefined' && typeof globalThis.WebSocket !== 'undefined';
+/** CF Pages Workers open AIS WebSocket but receive zero frames. Workers do define `navigator`. */
+const isCfWorker = () => globalThis.navigator?.userAgent === 'Cloudflare-Workers';
 
 const THEATER_BBOXES = {
     thailand: [95, 0.5, 108, 22],
@@ -84,15 +85,7 @@ const mergeFeatures = (primary, supplement) => {
     return [...byMmsi.values()];
 };
 
-const resolveSnapshotAisSource = (staticMeta, features) => {
-    const metaSource = staticMeta?.source || '';
-    if (metaSource.includes('axiom-overwatch')) return 'axiom-overwatch';
-    const featureSource = features?.[0]?.properties?.source || '';
-    if (featureSource.includes('axiom-overwatch')) return 'axiom-overwatch';
-    return 'static-snapshot';
-};
-
-/** Static snapshot baked into dist/ — fallback when Worker WebSocket collect is empty. */
+/** Static snapshot baked into dist/. A file is never a live provider, whoever filled it. */
 async function loadStaticAisSnapshot(origin, next) {
     if (!origin) return { features: [], meta: null, error: 'no_origin' };
 
@@ -169,12 +162,12 @@ async function getGlobalAisFeatures(apiKey, origin, next) {
     // fall through to the live REST feed instead of drawing an empty sea.
     if (dropStalePositions(staticResult.features).length > 0) {
         features = staticResult.features;
-        aisSource = resolveSnapshotAisSource(staticMeta, features);
+        aisSource = 'static-snapshot';
     } else if (staticResult.error) {
         error = staticResult.error;
     }
 
-    if (features.length === 0 && !IS_CF_WORKER && apiKey) {
+    if (features.length === 0 && !isCfWorker() && apiKey) {
         const aisResult = await fetchAisSnapshotWithRetry(apiKey, {
             boundingBoxes: AIS_BOXES_BY_THEATER.global,
             timeoutMs: 22000,
@@ -189,7 +182,7 @@ async function getGlobalAisFeatures(apiKey, origin, next) {
         } else if (!error) {
             error = aisResult.error || 'empty_ais_snapshot';
         }
-    } else if (features.length === 0 && IS_CF_WORKER && !error) {
+    } else if (features.length === 0 && isCfWorker() && !error) {
         error = 'empty_ais_snapshot';
     }
 
@@ -277,7 +270,7 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
         if (dropStalePositions(staticResult.features).length > 0) {
             aisFeatures = staticResult.features;
             staticMeta = staticResult.meta;
-            aisSource = resolveSnapshotAisSource(staticMeta, aisFeatures);
+            aisSource = 'static-snapshot';
             aisCache = staticResult.cache;
         } else {
             const axiomResult = await fetchAxiomGlobalSnapshot();
@@ -314,11 +307,24 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
         }
     }
 
+    // No live source has a ship in view: hold the old file. Its ships are past the
+    // age cut and stay off the map, but an empty sea must say how old the data is.
+    if (filterByTheater(aisFeatures, theater).length === 0) {
+        const held = await loadStaticAisSnapshot(origin, next);
+        if (filterByTheater(held.features, theater).length > 0) {
+            aisFeatures = held.features;
+            staticMeta = held.meta;
+            aisSource = 'static-snapshot';
+        }
+    }
+
     const merged = mergeFeatures(fleet, aisFeatures);
     const inTheater = filterByTheater(merged, theater);
     const filtered = dropStalePositions(inTheater);
     const staleDropped = inTheater.length - filtered.length;
     const clientFeatures = sampleForClient(filtered);
+    // Before the age cut, so a wholly old feed still says how old it is.
+    const observed = summarizeObservations(inTheater);
     const theaterAisCount = filterByTheater(aisFeatures, theater).length;
     const sources = [];
     // A committed snapshot file is credited as a snapshot, never as the live
@@ -343,14 +349,17 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
             fetchedAt: new Date().toISOString(),
             source: sources.length ? sources.join('+') : 'none',
             sources,
-            // `connected` means a live feed answered. A snapshot off disk is not
-            // connected — the route stamps it STALE and the legend shows its age.
-            connected: ((hasAisKey && !fromStaticSnapshot) || aisSource === 'axiom-overwatch') && theaterAisCount > 0 || (vfConfig.fleetKey && !fleetResult.error),
+            // `connected` means a live source answered AND a ship in view was heard
+            // in the last 24 h. A file is not a feed; nor is a fetch that returned
+            // only old positions; nor an empty fleet that answered without error.
+            connected: !fromStaticSnapshot && observed.heardWithin24h > 0,
+            ...observed,
             staticSnapshot: fromStaticSnapshot,
+            snapshotProvider: fromStaticSnapshot ? (staticMeta?.source ?? null) : null,
             coverage: (hasAisKey || aisSource === 'static-snapshot' || aisSource === 'axiom-overwatch')
                 ? (vfConfig.fleetKey ? 'ais-snapshot+fleet' : 'ais-snapshot')
                 : (vfConfig.fleetKey ? 'fleet-only' : 'none'),
-            requiresKey: !hasAisKey && !vfConfig.fleetKey,
+            requiresKey: !hasAisKey && !vfConfig.fleetKey && aisFeatures.length === 0,
             runtime: 'cloudflare-pages',
             aisGlobalCount: aisFeatures.length,
             aisCache,

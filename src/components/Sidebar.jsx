@@ -85,7 +85,7 @@ const CORE_LAYERS = {
     },
     vessels: {
         title: 'Ships (AIS)',
-        desc: 'Live vessel positions and maritime traffic',
+        desc: 'Last-heard ship positions',
         icon: <Ship size={18} />,
         group: 'mobility',
     },

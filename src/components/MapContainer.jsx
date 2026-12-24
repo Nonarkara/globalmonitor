@@ -19,6 +19,7 @@ import { fetchInfrastructure } from '../services/infrastructure';
 import { fetchAirportLocations } from '../services/airports.js';
 import { fetchFlights } from '../services/flights.js';
 import { fetchVessels } from '../services/vessels.js';
+import { usesAxiomOverwatch, vesselSourceLabel as describeVesselSource } from '../utils/vesselLabel.js';
 import { fetchRainviewerTiles } from '../services/rainviewer.js';
 import { fetchAcledEvents } from '../services/acled.js';
 import { useLiveResource } from '../hooks/useLiveResource';
@@ -113,14 +114,6 @@ const moduleTrafficSession = {
     flightsMeta: { capped: false, total: 0 },
     vessels: null,
     vesselsMeta: { capped: false, total: 0 },
-};
-
-const formatVesselSourceLabel = (meta) => {
-    if (meta?.aisSource === 'axiom-overwatch' || meta?.source?.includes('axiom-overwatch')) {
-        return 'Axiom Overwatch';
-    }
-    if (meta?.aisSource === 'static-snapshot') return 'AIS snapshot';
-    return meta?.source?.replace('aisstream.io', 'AIS')?.replace('vesselfinder-fleet', 'fleet') || 'AIS';
 };
 
 /** Machine identifiers, said in words. A legend row should read like a
@@ -1175,10 +1168,9 @@ const MapContainer = ({
     const vesselMeta = globalVesselsData?.meta;
     const vesselSourceLabel = vesselsResource.error && !globalVesselCount
         ? 'AIS feed unavailable'
-        : formatVesselSourceLabel(vesselMeta)
+        : describeVesselSource(vesselMeta)
             + (vesselMeta?.staleDropped > 0 ? ` · ${vesselMeta.staleDropped.toLocaleString('en-US')} older than ${vesselMeta.maxPositionAgeHours} h not shown` : '');
-    const axiomOverwatchActive = vesselMeta?.aisSource === 'axiom-overwatch'
-        || vesselMeta?.source?.includes('axiom-overwatch');
+    const axiomOverwatchActive = usesAxiomOverwatch(vesselMeta);
     // FIRMS and ACLED sit on the same map as traffic with no provenance line of
     // their own. Same format as the traffic rows: count · source · age.
     const firmsMeta = firmsData?.meta;

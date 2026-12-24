@@ -574,7 +574,7 @@ const server = http.createServer(async (request, response) => {
             json(response, 200, payload, {
                 ...result.meta,
                 status: payload.meta.connected ? 'live' : (payload.meta.requiresKey ? 'unconfigured' : 'stale'),
-                updatedAt: payload.meta.fetchedAt
+                updatedAt: payload.meta.newestObservedAt
             });
             return;
         }
