@@ -6,6 +6,7 @@
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { getSharedCache } from '../functions/_lib/cache.mjs';
 import { handleApiRequest } from '../functions/_lib/router.mjs';
 
@@ -26,10 +27,10 @@ const ship = (id, timestamp, source = 'axiom-overwatch.io') => ({
 });
 
 /** upstream: ships Axiom returns, or null when it is down. file: ships in the committed snapshot. */
-const serve = async ({ upstream = null, file = [], fileSource = 'axiom-overwatch.io', theater = 'global' }) => {
+const serve = async ({ upstream = null, file = [], fileSource = 'axiom-overwatch.io', collectedAt = COLLECTED, theater = 'global' }) => {
     getSharedCache().clear();
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-    const snapshot = () => json({ features: file, meta: { source: fileSource, collectedAt: COLLECTED } });
+    const snapshot = () => json({ features: file, meta: { source: fileSource, collectedAt } });
     globalThis.fetch = async (input) => {
         const host = new URL(input.url ?? input).hostname;
         if (host === 'www.axiomoverwatch.io') return upstream ? json({ features: upstream, meta: {} }) : json({}, 503);
@@ -59,6 +60,19 @@ test('an old snapshot file is never connected, whatever provider filled it', asy
     assert.equal(body.features.length, 0, 'older than 48 h is not drawn');
     assert.equal(body.meta.staleDropped, 2, 'but it is counted');
     assert.equal(updatedAt, new Date(OLD).toISOString());
+});
+
+test('no Axiom position is published as a file, and the refresh job cannot add one', async () => {
+    const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+    const committed = JSON.parse(read('public/data/ais/ais-snapshot.json'));
+    assert.equal(committed.features.some((f) => f.properties.source.includes('axiom')), false);
+    assert.doesNotMatch(read('scripts/refresh-ais-snapshot.mjs'), /import .*axiom/i);
+    const { status, updatedAt, body } = await serve({ file: [], fileSource: null, collectedAt: null });
+    assert.equal(body.features.length, 0);
+    assert.equal(body.meta.connected, false);
+    assert.equal(status, 'stale');
+    assert.equal(body.meta.newestObservedAt, null);
+    assert.ok(!updatedAt, 'nothing was heard, so there is no time to report');
 });
 
 test('live ships elsewhere do not hide how old the ships in view are', async () => {
@@ -119,4 +133,6 @@ test('the map label states the file, who filled it and how old the newest ship i
         'Axiom Overwatch · newest position 3h old');
     assert.equal(vesselSourceLabel({ aisSource: 'axiom-overwatch', source: 'axiom-overwatch.io' }, now),
         'Axiom Overwatch · ship times unknown');
+    assert.equal(vesselSourceLabel({ aisSource: null, source: 'vesselfinder-fleet', count: 0, newestObservedAt: null }, now),
+        'AIS feed unavailable');
 });

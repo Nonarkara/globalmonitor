@@ -15,6 +15,7 @@ export const vesselSourceLabel = (meta, now = Date.now()) => {
     const name = [file && 'AIS snapshot', usesAxiomOverwatch(meta) && 'Axiom Overwatch'].filter(Boolean).join(', ')
         || meta?.source?.replace('aisstream.io', 'AIS').replace('vesselfinder-fleet', 'fleet')
         || 'AIS';
+    if (meta?.count === 0 && !meta.newestObservedAt) return 'AIS feed unavailable'; // no source has a ship, old or new
     if (!meta || meta.count === 0) return name;
     const heard = since(meta.newestObservedAt, now);
     if (heard) return `${name} · newest position ${heard} old`;
