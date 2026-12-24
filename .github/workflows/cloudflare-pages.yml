@@ -12,6 +12,8 @@ on:
     secrets:
       AISSTREAM_API_KEY:
         required: false
+      OPENWATERS_TOKEN:
+        required: false
       CLOUDFLARE_API_TOKEN:
         required: true
       CLOUDFLARE_ACCOUNT_ID:
@@ -48,6 +50,7 @@ jobs:
         run: npm run refresh:ais
         env:
           AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
+          OPENWATERS_TOKEN: ${{ secrets.OPENWATERS_TOKEN }}
       - name: Refresh OpenSky safety snapshot
         if: inputs.refresh
         run: npm run refresh:flights

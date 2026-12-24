@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Collect AIS vessels and write static snapshot for Cloudflare Pages.
- * Primary: aisstream.io WebSocket (Node). Fallback: Axiom Overwatch REST (no key).
+ * Order: Open Waters REST (needs OPENWATERS_TOKEN), Axiom Overwatch REST, aisstream.io WebSocket.
  *
  * Usage: node scripts/refresh-ais-snapshot.mjs
  * Requires: AISSTREAM_API_KEY in .env.local (optional if Axiom fallback succeeds)
@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AIS_BOXES_BY_THEATER, fetchAisSnapshotWithRetry } from '../functions/_lib/aisSnapshot.mjs';
 import { fetchAxiomGlobalSnapshot } from '../server/lib/axiomOverwatch.mjs';
+import { OPEN_WATERS_SOURCE, fetchOpenWatersShips } from '../server/lib/openWaters.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -39,6 +40,7 @@ let features = [];
 let source = 'axiom-overwatch.io';
 let rawSeen = null;
 let collectMs = null;
+let areas = null;
 
 // The dashboard is Asia-facing, so a snapshot is only useful if it actually
 // contains Asian vessels. That is the invariant this script has to protect.
@@ -49,7 +51,17 @@ const countInAsia = (list) => list.filter((f) => {
 }).length;
 const MIN_ASIA_VESSELS = 500;
 
-// Axiom Overwatch first. It is a plain REST pull with no key, and it returns a
+// Open Waters first: Axiom stopped sharing positions on 2026-12-24 (HTTP 403) and
+// aisstream closes on 2026-12-31. Does nothing without a token.
+const openWaters = await fetchOpenWatersShips();
+console.log(`[refresh-ais-snapshot] Open Waters: ${openWaters.features.length} vessels${openWaters.error ? ` (${openWaters.error})` : ''}`);
+if (openWaters.features.length > 0) {
+    features = openWaters.features;
+    source = OPEN_WATERS_SOURCE;
+    areas = openWaters.areas;
+}
+
+// Then Axiom Overwatch. It is a plain REST pull with no key, and it returns a
 // genuinely global set — measured 2026-08-19: 60,283 vessels, 19,062 of them in
 // the Asia box, lon -180..180.
 //
@@ -57,13 +69,17 @@ const MIN_ASIA_VESSELS = 500;
 // terrestrial receiver density rather than the map: a 180s global subscription on
 // 2026-08-18 collected 7,067 vessels spanning lon -90..42 — the Atlantic basin,
 // nothing east of Egypt, zero in Asia. That snapshot would have emptied the map.
-console.log('[refresh-ais-snapshot] Fetching Axiom Overwatch REST…');
-const axiom = await fetchAxiomGlobalSnapshot();
-features = axiom.features || [];
-if (features.length > 0) {
-    console.log(`[refresh-ais-snapshot] Axiom returned ${features.length} vessels, ${countInAsia(features)} in Asia (truncated=${axiom.truncated})`);
-} else {
-    console.warn('[refresh-ais-snapshot] Axiom empty:', axiom.error || 'unknown');
+if (countInAsia(features) < MIN_ASIA_VESSELS) {
+    console.log('[refresh-ais-snapshot] Fetching Axiom Overwatch REST…');
+    const axiom = await fetchAxiomGlobalSnapshot();
+    if (axiom.features?.length > 0) {
+        features = axiom.features;
+        source = 'axiom-overwatch.io';
+        areas = null;
+        console.log(`[refresh-ais-snapshot] Axiom returned ${features.length} vessels, ${countInAsia(features)} in Asia (truncated=${axiom.truncated})`);
+    } else {
+        console.warn('[refresh-ais-snapshot] Axiom empty:', axiom.error || 'unknown');
+    }
 }
 
 if (countInAsia(features) < MIN_ASIA_VESSELS && apiKey.length >= 8) {
@@ -81,6 +97,7 @@ if (countInAsia(features) < MIN_ASIA_VESSELS && apiKey.length >= 8) {
     if (countInAsia(streamed) > countInAsia(features)) {
         features = streamed;
         source = 'aisstream.io';
+        areas = null;
         rawSeen = result.rawSeen ?? null;
     } else {
         collectMs = null;
@@ -145,6 +162,7 @@ const snapshot = {
         vesselCount: features.length,
         asiaVesselCount: asiaCount,
         source,
+        ...(areas && { areas }),
         rawSeen,
         collectMs,
     },

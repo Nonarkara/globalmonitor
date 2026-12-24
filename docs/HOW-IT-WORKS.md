@@ -51,6 +51,7 @@ All keys are optional. Template: [`.env.example`](../.env.example). Obtain them 
 | Variable | Enables when set |
 | --- | --- |
 | `COPERNICUS_CLIENT_ID` / `COPERNICUS_CLIENT_SECRET` | Sentinel-2 L2A area preview (`/api/copernicus/preview`) — otherwise the UI uses public EO fallbacks |
+| `OPENWATERS_TOKEN` | Live ships around Singapore, the Java Sea and Tokyo to Osaka (Open Waters AIS, ODbL). Off without it |
 | `AISSTREAM_API_KEY` | Live AIS WebSocket on the **local** Node API only |
 | `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` | Authenticated OpenSky |
 | `AIRLABS_API_KEY`, `AVIATIONSTACK_API_KEY`, `AVIATION_EDGE_KEY` | Quota-limited flight supplements, cached server-side |

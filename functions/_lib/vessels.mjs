@@ -2,6 +2,7 @@ import { fetchAxiomGlobalSnapshot } from './axiomOverwatch.mjs';
 import { fetchFleetVessels, getVesselFinderConfig } from '../../server/lib/vesselFinder.mjs';
 import { AIS_BOXES_BY_THEATER, fetchAisSnapshotWithRetry } from './aisSnapshot.mjs';
 import { summarizeObservations } from '../../server/lib/vesselAge.mjs';
+import { OPEN_WATERS_SOURCE, fetchOpenWatersShips } from '../../server/lib/openWaters.mjs';
 import { getSharedCache } from './cache.mjs';
 
 const AIS_CACHE_KEY = 'vessels:ais:global:v3';
@@ -238,6 +239,16 @@ async function getGlobalAisFeatures(apiKey, origin, next) {
     };
 }
 
+/** One Open Waters collection per 5 minutes, shared by every theater. */
+async function getOpenWaters() {
+    const cache = getSharedCache();
+    const hit = cache.get('vessels:openwaters:v1');
+    if (hit?.expiresAt > Date.now()) return hit.result;
+    const result = await fetchOpenWatersShips();
+    if (result.features.length > 0) cache.set('vessels:openwaters:v1', { result, expiresAt: Date.now() + 5 * 60 * 1000 });
+    return result;
+}
+
 /** Worker-safe vessel feed — AIS one-shot snapshot + VesselFinder fleet REST. */
 export async function fetchVesselsPayload(theater = 'global', { origin, next } = {}) {
     const vfConfig = getVesselFinderConfig();
@@ -253,7 +264,14 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
     let aisAttempt = null;
     let aisSource = null;
     let staticMeta = null;
-    if (hasAisKey) {
+    // A live source comes before the file: the file is what is left when it is silent.
+    const openWaters = await getOpenWaters();
+    if (dropStalePositions(filterByTheater(openWaters.features, theater)).length > 0) {
+        aisFeatures = openWaters.features;
+        aisSource = 'open-waters';
+        aisError = openWaters.error;
+        staticMeta = { source: OPEN_WATERS_SOURCE, areas: openWaters.areas };
+    } else if (hasAisKey) {
         try {
             const aisResult = await getGlobalAisFeatures(aisKey, origin, next);
             aisFeatures = aisResult.features;
@@ -331,7 +349,8 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
     // provider whose data happened to be in it. The provenance of a file's
     // contents is not the provenance of the file.
     const fromStaticSnapshot = aisSource === 'static-snapshot';
-    if (aisSource === 'axiom-overwatch' && theaterAisCount > 0) sources.push('axiom-overwatch.io');
+    if (aisSource === 'open-waters') sources.push(OPEN_WATERS_SOURCE);
+    else if (aisSource === 'axiom-overwatch' && theaterAisCount > 0) sources.push('axiom-overwatch.io');
     else if (fromStaticSnapshot && theaterAisCount > 0) sources.push('ais-snapshot');
     else if (hasAisKey && theaterAisCount > 0) sources.push('aisstream.io');
     if (vfConfig.fleetKey) sources.push('vesselfinder-fleet');
@@ -356,7 +375,9 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
             ...observed,
             staticSnapshot: fromStaticSnapshot,
             snapshotProvider: fromStaticSnapshot ? (staticMeta?.source ?? null) : null,
-            coverage: (hasAisKey || aisSource === 'static-snapshot' || aisSource === 'axiom-overwatch')
+            // The only waters asked about, when the source does not cover the whole map.
+            coverageAreas: staticMeta?.areas ?? null,
+            coverage: (hasAisKey || aisSource === 'open-waters' || aisSource === 'static-snapshot' || aisSource === 'axiom-overwatch')
                 ? (vfConfig.fleetKey ? 'ais-snapshot+fleet' : 'ais-snapshot')
                 : (vfConfig.fleetKey ? 'fleet-only' : 'none'),
             requiresKey: !hasAisKey && !vfConfig.fleetKey && aisFeatures.length === 0,
@@ -365,7 +386,9 @@ export async function fetchVesselsPayload(theater = 'global', { origin, next } =
             aisCache,
             aisSource,
             staticSnapshotAt: staticMeta?.collectedAt ?? null,
-            aisNote: aisSource === 'axiom-overwatch'
+            aisNote: aisSource === 'open-waters'
+                ? 'Open Waters AIS volunteer receivers (ODbL 1.0, openwaters.io/ais) — 5 min cache, listed areas only'
+                : aisSource === 'axiom-overwatch'
                 ? 'Axiom Overwatch REST fallback (CC-BY 4.0, axiomoverwatch.io) — 15 min cache, no API key'
                 : hasAisKey
                     ? (aisSource === 'static-snapshot'

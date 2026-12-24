@@ -9,10 +9,19 @@ const since = (iso, now) => {
 export const usesAxiomOverwatch = (meta) =>
     [meta?.aisSource, meta?.source, meta?.snapshotProvider].some((name) => name?.includes('axiom-overwatch'));
 
+/** Open Waters is ODbL: the map must carry its notice, live and from the file. */
+export const usesOpenWaters = (meta) =>
+    [meta?.aisSource, meta?.snapshotProvider].some((name) => /^open-?waters/.test(name));
+
+const listAreas = (areas) => (areas?.length
+    ? `only ${areas.length > 1 ? `${areas.slice(0, -1).join(', ')} and ${areas.at(-1)}` : areas[0]}`
+    : null);
+
 /** Where the ships came from and when the newest one was heard, which is not when we fetched them. */
 export const vesselSourceLabel = (meta, now = Date.now()) => {
     const file = meta?.aisSource === 'static-snapshot';
-    const name = [file && 'AIS snapshot', usesAxiomOverwatch(meta) && 'Axiom Overwatch'].filter(Boolean).join(', ')
+    const name = [file && 'AIS snapshot', usesAxiomOverwatch(meta) && 'Axiom Overwatch',
+        usesOpenWaters(meta) && 'Open Waters', usesOpenWaters(meta) && listAreas(meta.coverageAreas)].filter(Boolean).join(', ')
         || meta?.source?.replace('aisstream.io', 'AIS').replace('vesselfinder-fleet', 'fleet')
         || 'AIS';
     if (!meta || meta.count === 0) return name;

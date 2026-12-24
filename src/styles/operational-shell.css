@@ -343,6 +343,10 @@
     cursor: pointer;
   }
 }
+/* The Open Waters credit runs to four lines on the narrowest phones; the plate stands clear of it. */
+@media (max-width:350px) {
+  .app-container[data-shell="compact"]:has(.maplibregl-ctrl-attrib a[href*="openwaters.io"]) .map-legend--traffic { bottom: 70px !important; }
+}
 @media (max-width:720px) {
   .app-container[data-shell="compact"][data-chrome-wrapped="true"] { --op-bar: calc(44px + max(44px, 1.875rem)); }
   .app-container[data-shell="compact"][data-chrome-wrapped="true"] .header-bar { flex-wrap: wrap !important; gap: 0 5px !important; }
@@ -365,7 +369,7 @@
 .app-container[data-shell="compact"] .map-eo-label span {font-size: var(--type-micro)!important;}
 .app-container[data-shell="compact"] .news-badge > span {font-size: var(--type-micro)!important;color:var(--ink)!important;background:var(--panel)!important;border-radius:0!important;}
 .app-container[data-shell="compact"] .news-badge button {min-width:44px;min-height:44px;justify-content:center;align-items:center;}
-.app-container[data-shell="compact"] .maplibregl-ctrl-attrib {max-width:calc(100vw - 8px);font-size: var(--type-micro);}
+.app-container[data-shell="compact"] .maplibregl-ctrl-attrib {max-width:calc(100vw - 8px);font-size: var(--type-micro);line-height:1.35;}
 .app-container[data-shell="compact"] .maplibregl-ctrl-attrib:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-inner {display:none;}
 .app-container[data-shell="compact"] .news-item {display:inline-flex;align-items:center;min-height:44px;}
 

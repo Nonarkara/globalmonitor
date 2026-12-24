@@ -182,6 +182,19 @@
     "apiEndpoint": "/api/markets"
   },
   {
+    "id": "open-waters",
+    "name": "Open Waters AIS",
+    "fullName": "Open Waters AIS volunteer database (ODbL 1.0)",
+    "type": "Vessel Tracking",
+    "url": "https://openwaters.io/ais/",
+    "reliability": 6,
+    "updateFrequency": "Live, read every 5 minutes",
+    "cacheTTL": "5 minutes",
+    "methodology": "Position reports heard by volunteer shore receivers in the last 30 minutes. Positions relayed from other networks are left out. Used only when an access token is set.",
+    "coverage": "Singapore, Java Sea, Tokyo to Osaka. Each area depends on one or two receivers; no ships shown elsewhere does not mean no ships.",
+    "apiEndpoint": "/api/vessels"
+  },
+  {
     "id": "axiom-overwatch",
     "name": "Axiom Overwatch",
     "fullName": "Axiom Overwatch Global AIS REST",

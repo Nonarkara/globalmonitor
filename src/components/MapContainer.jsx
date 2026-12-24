@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
-import Map, { Marker, Source, Layer, Popup } from 'react-map-gl/maplibre';
+import Map, { AttributionControl, Marker, Source, Layer, Popup } from 'react-map-gl/maplibre';
 import { AlertTriangle } from 'lucide-react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // Must be imported before a Map is constructed: it points MapLibre at the
@@ -19,7 +19,7 @@ import { fetchInfrastructure } from '../services/infrastructure';
 import { fetchAirportLocations } from '../services/airports.js';
 import { fetchFlights } from '../services/flights.js';
 import { fetchVessels } from '../services/vessels.js';
-import { usesAxiomOverwatch, vesselSourceLabel as describeVesselSource } from '../utils/vesselLabel.js';
+import { usesAxiomOverwatch, usesOpenWaters, vesselSourceLabel as describeVesselSource } from '../utils/vesselLabel.js';
 import { fetchRainviewerTiles } from '../services/rainviewer.js';
 import { fetchAcledEvents } from '../services/acled.js';
 import { useLiveResource } from '../hooks/useLiveResource';
@@ -38,6 +38,9 @@ import { isValidLngLat, sanitizePointCollection, spreadSamplePointCollection } f
 import { buildPopupClassName } from '../utils/mapPopup.js';
 import { MARK, LEGEND_KEY, STRATEGIC_KEY, VESSEL_CLASSES, groundInk, wash } from '../data/mapPalette.js';
 import { ESRI_SATELLITE_STYLE, OSM_RASTER_STYLE, ESRI_STREET_STYLE, ESRI_DARK_STYLE, MAP_STYLES, MAP_STYLE_FALLBACKS, MAP_STYLE_ULTIMATE } from '../data/basemaps';
+
+/** The notice Open Waters asks for wherever its ships are drawn (ODbL 1.0). */
+const OPEN_WATERS_CREDIT = 'Contains information from the <a href="https://openwaters.io/ais/" target="_blank" rel="noopener noreferrer">Open Waters AIS volunteer database</a>, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">Open Database License (ODbL) 1.0</a>';
 
 /** Static traffic snapshot — one fetch per session, frozen until tab close. */
 // Hand-typed demo events must show how old they are, not read as current.
@@ -1171,6 +1174,7 @@ const MapContainer = ({
         : describeVesselSource(vesselMeta)
             + (vesselMeta?.staleDropped > 0 ? ` · ${vesselMeta.staleDropped.toLocaleString('en-US')} older than ${vesselMeta.maxPositionAgeHours} h not shown` : '');
     const axiomOverwatchActive = usesAxiomOverwatch(vesselMeta);
+    const openWatersCredit = vesselsLayerActive && usesOpenWaters(vesselMeta) ? OPEN_WATERS_CREDIT : undefined;
     // FIRMS and ACLED sit on the same map as traffic with no provenance line of
     // their own. Same format as the traffic rows: count · source · age.
     const firmsMeta = firmsData?.meta;
@@ -1464,7 +1468,7 @@ const MapContainer = ({
     return (
         <div className="map-wrapper" ref={wrapperRef}>
             <Map
-                attributionControl={{ compact: true }}
+                attributionControl={false}
                 ref={mapRef}
                 minZoom={viewMode === 'global' ? 1.5 : MAP_MIN_ZOOM}
                 maxZoom={MAP_MAX_ZOOM}
@@ -1484,6 +1488,8 @@ const MapContainer = ({
                 style={{ width: '100%', height: '100%' }}
                 mapStyle={activeMapStyle}
             >
+                {/* The control reads its credit once, so it is remounted when the credit changes. */}
+                <AttributionControl key={openWatersCredit ? 'open-waters' : 'base'} compact customAttribution={openWatersCredit} />
                 {showStrategicContext && (
                     <>
                         <Source id="strategic-zones" type="geojson" data={STRATEGIC_ZONES}>
