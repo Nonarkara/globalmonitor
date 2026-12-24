@@ -1,6 +1,8 @@
 import { fetchBackendJson } from './backendClient.js';
 
 const CLIENT_CACHE_PREFIX = 'tech-monitor:last-good-vessels';
+// Same limit as MAX_POSITION_AGE_MS in functions/_lib/vessels.mjs.
+const MAX_SAVED_AGE_MS = 48 * 60 * 60 * 1000;
 
 const hasVesselFeatures = (payload) => (
     payload?.type === 'FeatureCollection'
@@ -24,13 +26,24 @@ const readLastGoodVessels = (theater) => {
     if (typeof window === 'undefined') return null;
 
     try {
+        // The map's own copy, written until 2026-12-24, had no age limit.
+        window.localStorage.removeItem(`tech-monitor:map:vessels:${theater}`);
         const raw = window.localStorage.getItem(`${CLIENT_CACHE_PREFIX}:${theater}`);
         if (!raw) return null;
 
         const parsed = JSON.parse(raw);
         if (!hasVesselFeatures(parsed?.data)) return null;
 
-        return withMeta(parsed.data, {
+        // A ship without a time fails the comparison too: its age is unknown.
+        const features = parsed.data.features.filter(
+            (ship) => Date.now() - Date.parse(ship.properties?.timestamp) <= MAX_SAVED_AGE_MS
+        );
+        if (features.length === 0) {
+            window.localStorage.removeItem(`${CLIENT_CACHE_PREFIX}:${theater}`);
+            return null;
+        }
+
+        return withMeta({ ...parsed.data, features }, {
             status: 'stale',
             updatedAt: parsed.lastUpdated || null,
             source: parsed.source || null,
