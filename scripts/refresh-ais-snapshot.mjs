@@ -74,11 +74,11 @@ if (countInAsia(features) < MIN_ASIA_VESSELS && apiKey.length >= 8) {
 
 // Publishing a snapshot the map cannot draw is worse than keeping yesterday's:
 // the UI would sit on "Awaiting AIS feed…" with no indication anything is wrong.
-// Leave the existing file in place and exit non-zero so a cron surfaces it.
+// Leave the existing file in place and raise a warning on the run. Exit 0: failing
+// here also stopped the aircraft refresh and the deploy, which left aircraft months old.
 if (countInAsia(features) < MIN_ASIA_VESSELS) {
-    console.error(`[refresh-ais-snapshot] REFUSING TO WRITE — only ${countInAsia(features)} vessels in the Asia box (floor ${MIN_ASIA_VESSELS}), from ${features.length} total.`);
-    console.error('[refresh-ais-snapshot] Existing snapshot left untouched.');
-    process.exit(1);
+    console.log(`::warning title=Ships not refreshed::Only ${countInAsia(features)} vessels in the Asia box (floor ${MIN_ASIA_VESSELS}), from ${features.length} total. Existing snapshot left untouched.`);
+    process.exit(0);
 }
 
 // A Pages Function reads this whole file per cold request and samples it down to
