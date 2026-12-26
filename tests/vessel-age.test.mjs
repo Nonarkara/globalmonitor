@@ -6,7 +6,9 @@
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { getSharedCache } from '../functions/_lib/cache.mjs';
 import { handleApiRequest } from '../functions/_lib/router.mjs';
 
@@ -73,6 +75,16 @@ test('no Axiom position is published as a file, and the refresh job cannot add o
     assert.equal(status, 'stale');
     assert.equal(body.meta.newestObservedAt, null);
     assert.ok(!updatedAt, 'nothing was heard, so there is no time to report');
+});
+
+test('with no ships the refresh job warns, writes nothing and lets the aircraft step run', () => {
+    const file = new URL('../public/data/ais/ais-snapshot.json', import.meta.url);
+    const before = readFileSync(file, 'utf8');
+    // A key too short to use, so the script never dials out.
+    const out = execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/refresh-ais-snapshot.mjs', import.meta.url))],
+        { env: { ...process.env, AISSTREAM_API_KEY: 'x' }, encoding: 'utf8', timeout: 20000 }); // throws on a non-zero exit
+    assert.match(out, /^::warning title=Ships not refreshed::/m);
+    assert.equal(readFileSync(file, 'utf8'), before);
 });
 
 test('live ships elsewhere do not hide how old the ships in view are', async () => {
