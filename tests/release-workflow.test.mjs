@@ -5,6 +5,8 @@ import { assertRevision, refreshDisposition, fingerprint } from '../scripts/page
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const workflow = readFileSync(new URL('../.github/workflows/cloudflare-pages.yml', import.meta.url), 'utf8');
 const scheduled = readFileSync(new URL('../.github/workflows/refresh-ais-snapshot.yml', import.meta.url), 'utf8');
@@ -52,6 +54,32 @@ test('schedule and manual aliases can only enter the verified publisher', () => 
         assert.equal(manual[name], 'node scripts/pages-release.mjs ' + verb);
     }
     assert.equal(Object.entries(manual).some(([key, value]) => key.startsWith('deploy:') && /wrangler|commit-dirty/.test(value)), false);
+});
+
+test('a code deploy refreshes aircraft too, and only a refresh run is strict about it', () => {
+    const step = workflow.split('- name: Refresh OpenSky safety snapshot')[1].split('- run:')[0];
+    assert.doesNotMatch(step, /^\s*if:/m);
+    assert.match(step, /STRICT_FLIGHT_SNAPSHOT: \$\{\{ inputs\.refresh && '1' \|\| '0' \}\}/);
+});
+
+test('when OpenSky is down a code deploy keeps the newer live aircraft, never an older copy', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'asiawatch-flights-'));
+    const file = join(dir, 'flights.geojson');
+    const snapshot = (collectedAt) => JSON.stringify({ features: [{}], meta: { collectedAt } });
+    const run = async (liveAt) => {
+        await writeFile(file, snapshot('2026-10-19T00:00:00Z'));
+        const stub = `globalThis.fetch = async (url) => { if (!String(url).includes('asia.nonarkara.org')) throw new Error('down'); return new Response(${JSON.stringify(snapshot(liveAt))}); };`;
+        execFileSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(stub),
+            fileURLToPath(new URL('../scripts/refresh-flight-snapshot.mjs', import.meta.url))],
+        { env: { ...process.env, FLIGHT_SNAPSHOT_PATH: file, STRICT_FLIGHT_SNAPSHOT: '0', OPENSKY_CLIENT_ID: '' } });
+        return JSON.parse(readFileSync(file, 'utf8')).meta.collectedAt;
+    };
+    try {
+        assert.equal(await run('2026-12-26T00:00:00Z'), '2026-12-26T00:00:00Z');
+        assert.equal(await run('2026-01-01T00:00:00Z'), '2026-10-19T00:00:00Z');
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
 });
 
 test('revision guard rejects an old queued SHA, other projects, and unapproved branches', () => {
