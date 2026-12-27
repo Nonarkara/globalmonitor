@@ -102,6 +102,7 @@ function App() {
 
   const [viewTarget, setViewTarget] = useState(DEFAULT_VIEW_TARGET);
 
+  const [timeMachineDate, setTimeMachineDate] = useState(null);
   const [mapRecoverKey, setMapRecoverKey] = useState(0);
 
   const handleMapRecover = useCallback(() => {
@@ -204,6 +205,7 @@ function App() {
               alphaEarthLayer={alphaEarthLayer}
               showAlphaEarthOverlay={showAlphaEarthOverlay}
               mapStyle={mapStyle}
+              timeMachineDate={timeMachineDate}
               viewMode={viewMode}
               onRegionDotClick={(props) => {
                 const code = props?.countryCode || props?.regionCode;
@@ -752,6 +754,13 @@ function App() {
         <ErrorBoundary inline label="Live Feed">
           <LiveIntelligenceFeed key={`ticker:${viewMode}:${sourceSetKey}`} activeSourceIds={activeSources} viewMode={viewMode} />
         </ErrorBoundary>
+
+        {/* Time Machine — date slider for historical data */}
+        {(['middleeast', 'litani', 'gaza', 'redsea', 'hormuz'].includes(viewMode)) && (
+          <ErrorBoundary inline label="Time Machine">
+            <LazyPanel name="TimeMachine" onDateChange={setTimeMachineDate} />
+          </ErrorBoundary>
+        )}
 
         {/* Modal: Settings */}
         <SettingsModal
