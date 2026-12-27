@@ -48,11 +48,12 @@ jobs:
         run: npm run refresh:ais
         env:
           AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
+      # Code deploys fetch too, or they put the committed (old) aircraft back.
+      # Only a refresh run fails on a bad fetch; a code deploy still ships.
       - name: Refresh OpenSky safety snapshot
-        if: inputs.refresh
         run: npm run refresh:flights
         env:
-          STRICT_FLIGHT_SNAPSHOT: "1"
+          STRICT_FLIGHT_SNAPSHOT: ${{ inputs.refresh && '1' || '0' }}
       - run: npm run build
         env:
           VITE_API_BASE_URL: ""
