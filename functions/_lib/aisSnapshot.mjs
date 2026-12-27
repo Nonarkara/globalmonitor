@@ -9,8 +9,8 @@ const MAX_VESSELS = 8000;
 const RETRY_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 1500;
 
-/** aisstream.io JS example: [[minLon, minLat], [maxLon, maxLat]] per corner */
-const box = (minLon, minLat, maxLon, maxLat) => [[minLon, minLat], [maxLon, maxLat]];
+/** aisstream takes each corner as [latitude, longitude]. Arguments stay lon-first like the map code. */
+const box = (minLon, minLat, maxLon, maxLat) => [[minLat, minLon], [maxLat, maxLon]];
 
 const VESSEL_BOXES = [
     box(-180, -90, 180, 90),
@@ -115,6 +115,7 @@ export async function fetchAisSnapshot(apiKey, {
     timeoutMs = SNAPSHOT_MS,
     maxVessels = MAX_VESSELS,
     boundingBoxes = VESSEL_BOXES,
+    earlyExitAt = EARLY_EXIT_MIN_VESSELS,
 } = {}) {
     if (!apiKey || apiKey.length < 8) return { features: [], error: 'missing_api_key' };
 
@@ -156,7 +157,7 @@ export async function fetchAisSnapshot(apiKey, {
 
         const maybeEarlyFinish = () => {
             const elapsed = Date.now() - startedAt;
-            if (elapsed >= MIN_COLLECT_MS && positions.size >= EARLY_EXIT_MIN_VESSELS) {
+            if (elapsed >= MIN_COLLECT_MS && positions.size >= earlyExitAt) {
                 finish();
             }
         };
@@ -257,7 +258,7 @@ export async function fetchAisSnapshot(apiKey, {
         };
 
         try {
-            const wsOptions = useNodeEvents ? { perMessageDeflate: false } : undefined;
+            const wsOptions = useNodeEvents ? { perMessageDeflate: true } : undefined;
             bindSocket(new WebSocketImpl(AIS_STREAM_URL, wsOptions));
         } catch (err) {
             streamError = err?.message || 'websocket_init_failed';

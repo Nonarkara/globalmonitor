@@ -45,6 +45,7 @@ if (apiKey.length >= 8) {
         boundingBoxes: AIS_BOXES_BY_THEATER.global,
         timeoutMs: collectMs,
         maxVessels: 8000,
+        earlyExitAt: Infinity, // a build step can wait the full collect
         maxAttempts: 1,
     });
     features = result.features || [];
