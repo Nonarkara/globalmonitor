@@ -8,7 +8,7 @@ import {
   aboutCopy,
 } from '../data/legalCopy';
 
-const DASHBOARD_VERSION = 'v8.4';
+const DASHBOARD_VERSION = 'v8.5';
 
 const sectionHeading = {
   fontSize: '11px',

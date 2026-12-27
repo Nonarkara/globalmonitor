@@ -18,8 +18,8 @@
  *  runs ~6 days behind, MODIS 3km AOD is same-day — so the fixed offset returned
  *  404s and blank tiles for anything that did not happen to match. `default` also
  *  self-heals when a mission changes its processing latency. */
-const gibsTileUrl = (layer, tileMatrix = 'GoogleMapsCompatible_Level9', format = 'png') =>
-    `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer}/default/default/${tileMatrix}/{z}/{y}/{x}.${format}`;
+const gibsTileUrl = (layer, tileMatrix = 'GoogleMapsCompatible_Level9', format = 'png', date = 'default') =>
+    `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer}/default/${date}/${tileMatrix}/{z}/{y}/{x}.${format}`;
 
 /** Expand one GIBS tile template into 3 subdomain-rotated URLs so MapLibre can round-robin.
  *  If one subdomain stalls, the others keep the layer alive. NASA GIBS supports
@@ -281,15 +281,17 @@ export const EO_TILE_LAYERS = [
         // Matched to MapContainer.jsx's render order so the moving-tiles
         // path stays intact.
         id: 'eo-nightlights',
-        name: 'Nightlights (BRDF)',
+        name: 'Nightlights · 15 Oct 2026',
         description: 'Cloud-free, BRDF-corrected city lights from VIIRS — paints on top of the other GIBS rasters so settlement patterns never get buried by aerosol or weather haze',
         group: 'satellite',
         icon: '',
         // Switched from `VIIRS_SNPP_DayNightBand_AtSensor_M15` (raw per-orbit
         // radiance — each swath showed up as a rectangle) to the gap-filled,
         // BRDF-corrected composite. Same 256px Level8 maxzoom as before.
+        // Dated, not `default`: GIBS stopped at 2026-11-02 and that last day is
+        // half-written, which drew a hard-edged block over part of the map.
         tiles: gibsRedundant(
-            gibsTileUrl('VIIRS_SNPP_GapFilled_BRDF_Corrected_DayNightBand_Radiance', 'GoogleMapsCompatible_Level8', 'png')
+            gibsTileUrl('VIIRS_SNPP_GapFilled_BRDF_Corrected_DayNightBand_Radiance', 'GoogleMapsCompatible_Level8', 'png', '2026-10-15')
         ),
         tileSize: 256,
         attribution: 'NASA Black Marble / GIBS',

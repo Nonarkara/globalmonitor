@@ -172,12 +172,10 @@ export const fetchFlightsPayload = async (theater = 'global') => {
 
     if (payload.features?.length > 0) return payload;
 
-    // The global multi-point airplanes.live path is rate-limited from Cloudflare
-    // and exceeded the browser's 15s API timeout. Keep it only for bounded theaters.
-    if (theater !== 'global' && theater !== 'worldwide') {
-        const airplanesLive = await fetchAirplanesLivePayload(theater);
-        if (airplanesLive.features?.length > 0) return airplanesLive;
-    }
+    // readsb point queries (adsb.lol). Staggered with an 11s wall, so the global
+    // pool also fits inside the browser's 15s API timeout.
+    const readsb = await fetchAirplanesLivePayload(theater);
+    if (readsb.features?.length > 0) return readsb;
 
     const apiKey = process.env.AVIATION_EDGE_KEY;
     if (apiKey) {

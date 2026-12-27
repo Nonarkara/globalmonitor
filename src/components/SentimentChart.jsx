@@ -11,7 +11,10 @@ const CHART_PAD = 2;
 
 const SentimentChart = ({ viewMode = 'middleeast' }) => {
     const fetcher = useCallback(() =>
-        fetch(`${API_BASE}/api/sentiment?theater=${encodeURIComponent(viewMode)}`).then(r => r.json()), [viewMode]);
+        fetch(`${API_BASE}/api/sentiment?theater=${encodeURIComponent(viewMode)}`).then(r => r.json()).then(body => {
+            if (body?.unavailable) throw new Error('GDELT unavailable');
+            return body;
+        }), [viewMode]);
 
     const { data, isLoading, isRefreshing, isStale, error, retryCount, refresh } = useLiveResource(fetcher, {
         cacheKey: `gdelt-sentiment:${viewMode}`,

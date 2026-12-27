@@ -65,16 +65,16 @@
     "apiEndpoint": "/api/quakes"
   },
   {
-    "id": "airplanes-live",
-    "name": "Airplanes.live",
-    "fullName": "Airplanes.live ADS-B",
+    "id": "adsb-lol",
+    "name": "adsb.lol",
+    "fullName": "adsb.lol ADS-B (ODbL), airplanes.live fallback",
     "type": "Flight Tracking",
-    "url": "https://airplanes.live",
+    "url": "https://adsb.lol",
     "reliability": 8,
     "updateFrequency": "Real-time ADS-B",
-    "cacheTTL": "2 minutes",
-    "methodology": "Crowd-sourced ADS-B receiver network. Multi-point 250 nm queries cover the Middle East theater. Heading vectors projected 10 min forward.",
-    "coverage": "Theater-scoped — Middle East, Indo-Pacific, Thailand",
+    "cacheTTL": "15 minutes",
+    "methodology": "Crowd-sourced ADS-B receiver network. Overlapping 250 nm point queries; if none answers, a dated OpenSky snapshot is shown and marked as a snapshot.",
+    "coverage": "Point queries around the world and the theaters; not complete global coverage",
     "apiEndpoint": "/api/flights"
   },
   {
@@ -86,7 +86,7 @@
     "reliability": 9,
     "updateFrequency": "Real-time ADS-B (5s resolution)",
     "cacheTTL": "15 minutes",
-    "methodology": "Worldwide /states/all query is the resilient primary feed outside Cloudflare. Anonymous access works without credentials; optional OAuth2 credentials enable live edge use. Cloudflare skips its known-throttled anonymous path and immediately uses a geographically spread safety snapshot refreshed every 15 minutes. Invalid coordinates are discarded before MapLibre rendering.",
+    "methodology": "Worldwide /states/all query is the resilient primary feed outside Cloudflare. Anonymous access works without credentials; optional OAuth2 credentials enable live edge use. Cloudflare skips its known-throttled anonymous path; the safety snapshot is rewritten at each deploy. Invalid coordinates are discarded before MapLibre rendering.",
     "coverage": "Global — theater bbox filter applied server-side",
     "apiEndpoint": "/api/flights"
   },

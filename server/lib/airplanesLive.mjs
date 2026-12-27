@@ -87,9 +87,10 @@ const inBounds = (lat, lon, bounds) =>
 // readsb/tar1090 "v2 point" API — airplanes.live began returning 403 to
 // unregistered callers in Aug 2026 ("Please contact us…"), so adsb.lol (same
 // API shape, no key, CC-BY) is tried next. First host to answer wins.
+// adsb.lol first: asking a host that refuses doubles the subrequests per refresh.
 const READSB_HOSTS = [
-    'https://api.airplanes.live/v2/point',
-    'https://api.adsb.lol/v2/point'
+    'https://api.adsb.lol/v2/point',
+    'https://api.airplanes.live/v2/point'
 ];
 
 const fetchPointFrom = async (base, lat, lon, attempt = 0) => {

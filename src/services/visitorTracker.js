@@ -49,7 +49,7 @@ export async function trackVisitor() {
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify(payload),
       redirect: 'follow',
-    });
+    }).catch(() => {}); // blocked by the network or an extension: not an error
   } catch {
     // silent
   }

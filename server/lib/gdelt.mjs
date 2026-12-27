@@ -3,16 +3,18 @@
  */
 
 export const fetchGdeltSentiment = async (theater = 'middleeast') => {
+    // GDELT refuses OR'd terms that are not bracketed (plain text, HTTP 200).
     const query = theater === 'thailand'
-        ? 'Thailand OR Bangkok OR Myanmar border'
+        ? '(Thailand OR Bangkok OR "Myanmar border")'
         : theater === 'indopacific'
-            ? 'Thailand OR Singapore OR Vietnam OR Philippines'
-            : 'Iran OR Israel OR Gulf OR Hormuz';
+            ? '(Thailand OR Singapore OR Vietnam OR Philippines)'
+            : '(Iran OR Israel OR Gulf OR Hormuz)';
 
     const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(query)}&mode=timelinetone&timespan=7d&format=json`;
 
     try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+        // Measured 13-14s for this timeline on 2026-12-28.
+        const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
         if (!res.ok) throw new Error(`GDELT ${res.status}`);
 
         const data = await res.json();

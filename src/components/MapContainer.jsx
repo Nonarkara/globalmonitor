@@ -775,7 +775,8 @@ const MapContainer = ({
         cacheKey: `map:firms:${queryTheater}`,
         enabled: activeLayers.includes('firms'),
         intervalMs: 10 * 60 * 1000,
-        isUsable: hasFeatureData
+        // Empty is an answer here: it carries why (no key, or no detections).
+        isUsable: (collection) => Array.isArray(collection?.features)
     });
     const infraResource = useLiveResource(useCallback(() => fetchInfrastructure(), []), {
         cacheKey: 'map:infrastructure',
@@ -792,7 +793,6 @@ const MapContainer = ({
         maxStaleMs: 30 * 24 * 60 * 60 * 1000
     });
     const flightsResource = useLiveResource(useCallback(() => fetchFlights(TRAFFIC_THEATER), []), {
-        cacheKey: `map:flights:${TRAFFIC_THEATER}`,
         enabled: activeLayers.includes('flights'),
         freezeAfterLoad: true,
         isUsable: hasFeatureData,
@@ -806,7 +806,6 @@ const MapContainer = ({
         isUsable: hasFeatureData
     });
     const vesselsResource = useLiveResource(useCallback(() => fetchVessels(TRAFFIC_THEATER), []), {
-        cacheKey: `map:vessels:${TRAFFIC_THEATER}`,
         enabled: activeLayers.includes('vessels'),
         freezeAfterLoad: true,
         isUsable: hasFeatureData,
@@ -924,7 +923,7 @@ const MapContainer = ({
     const globalFlightCount = globalFlightsData?.features?.length ?? 0;
     const globalVesselCount = globalVesselsData?.features?.length ?? 0;
     const flightSourceLabel = visibleFlightCount > 0
-        ? `ADS-B · ${flightsSnapshot.meta.source?.includes('snapshot') ? 'snapshot' : 'session capture'} · ${observationAge(flightsSnapshot.meta.observedAt)}`
+        ? `ADS-B · ${flightsSnapshot.meta.source?.includes('snapshot') ? 'snapshot' : flightsSnapshot.meta.source || 'session capture'} · ${observationAge(flightsSnapshot.meta.observedAt)}`
         : (flightsResource.isLoading ? 'Loading ADS-B…' : (flightsResource.isStale ? 'ADS-B stale' : 'ADS-B'));
     const vesselsNeedKey = globalVesselsData?.meta?.requiresKey;
     const vesselMeta = vesselsSnapshot.meta.sourceMeta || globalVesselsData?.meta;
@@ -950,7 +949,7 @@ const MapContainer = ({
     const firmsCount = firmsData?.features?.length ?? 0;
     const firmsSourceLabel = firmsLive
         ? firmsCount + ' thermal · VIIRS · ' + (ageLabel(firmsMeta?.fetchedAt) || 'age unknown')
-        : firmsMeta?.source === 'no_firms_key' ? 'Thermal: no FIRMS key — nothing shown'
+        : firmsMeta?.source === 'no_firms_key' ? 'Thermal: not connected (no FIRMS key)'
             : firmsResource.isLoading ? 'Loading thermal…'
                 : firmsMeta?.source ? 'Thermal: ' + String(firmsMeta.source).replace(/_/g, ' ') : 'Thermal: no data';
     const acledRaw = acledResource.data;
@@ -2162,7 +2161,7 @@ const MapContainer = ({
                                 ? 'Loading ships…'
                                 : globalVesselCount > 0
                                     ? `${globalVesselCount.toLocaleString()} global · ${vesselSourceLabel}`
-                                    : vesselsNeedKey ? 'AIS key required' : 'Awaiting AIS feed…'}
+                                    : vesselsNeedKey ? 'AIS key required' : 'Ships: no current positions'}
                     </span>
                 </div>
                 {axiomOverwatchActive && vesselsLayerActive && (

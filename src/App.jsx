@@ -28,11 +28,15 @@ import { logActivity, LOG_TYPES } from './services/activityLog';
 import { useEscapeKey } from './hooks/useEscapeKey';
 import './styles/print.css';
 
-const DASHBOARD_VERSION = 'v8.4';
-const DEFAULT_MAP_LAYERS = ['conflicts', 'firms', 'range-rings', 'military', 'flights', 'vessels', 'eo-nightlights'];
+const DASHBOARD_VERSION = 'v8.5';
+// 'conflicts' is off at first paint, still in Layers: it is hand-typed demo events
+// and country-centre hotspots until ACLED is connected.
+const DEFAULT_MAP_LAYERS = ['firms', 'range-rings', 'military', 'flights', 'vessels', 'eo-nightlights'];
 // Middle East Tactical Kinetic War Room — opens directly on the Levant & Gulf theater
 const DEFAULT_THEATER = 'middleeast';
 const DEFAULT_VIEW_TARGET = { ...REGION_VIEW_STATES[DEFAULT_THEATER] };
+// A portrait phone at 4.6 cuts the Levant off; 3.7 shows Levant to Gulf.
+if (window.matchMedia('(max-width: 720px)').matches) DEFAULT_VIEW_TARGET.zoom = 3.7;
 // The map opens unobstructed; intelligence is available from its dock control.
 
 function App() {
@@ -98,7 +102,6 @@ function App() {
 
   const [viewTarget, setViewTarget] = useState(DEFAULT_VIEW_TARGET);
 
-  const [timeMachineDate, setTimeMachineDate] = useState(null);
   const [mapRecoverKey, setMapRecoverKey] = useState(0);
 
   const handleMapRecover = useCallback(() => {
@@ -201,7 +204,6 @@ function App() {
               alphaEarthLayer={alphaEarthLayer}
               showAlphaEarthOverlay={showAlphaEarthOverlay}
               mapStyle={mapStyle}
-              timeMachineDate={timeMachineDate}
               viewMode={viewMode}
               onRegionDotClick={(props) => {
                 const code = props?.countryCode || props?.regionCode;
@@ -367,6 +369,8 @@ function App() {
                   <button role="menuitem" onClick={() => { setToolsOpen(false); openLegalModal('about'); }}>
                     <Info size={12} aria-hidden="true" /> About
                   </button>
+                  <button role="menuitem" className="header-tools-legal" onClick={() => { setToolsOpen(false); openLegalModal('legal'); }}><FileText size={12} aria-hidden="true" /> Legal</button>
+                  <button role="menuitem" className="header-tools-legal" onClick={() => { setToolsOpen(false); openLegalModal('privacy'); }}><FileText size={12} aria-hidden="true" /> Privacy · PDPA</button>
                   <button role="menuitem" onClick={() => { setToolsOpen(false); handleRefreshAll(); }} disabled={isRefreshingAll}>
                     <RefreshCw size={12} aria-hidden="true" className={isRefreshingAll ? 'spin-anim' : ''} /> Refresh data
                     {!backendUp && <span className="header-tools-warning-dot" aria-hidden="true" />}
@@ -748,13 +752,6 @@ function App() {
         <ErrorBoundary inline label="Live Feed">
           <LiveIntelligenceFeed key={`ticker:${viewMode}:${sourceSetKey}`} activeSourceIds={activeSources} viewMode={viewMode} />
         </ErrorBoundary>
-
-        {/* Time Machine — date slider for historical data */}
-        {(['middleeast', 'litani', 'gaza', 'redsea', 'hormuz'].includes(viewMode)) && (
-          <ErrorBoundary inline label="Time Machine">
-            <LazyPanel name="TimeMachine" onDateChange={setTimeMachineDate} />
-          </ErrorBoundary>
-        )}
 
         {/* Modal: Settings */}
         <SettingsModal

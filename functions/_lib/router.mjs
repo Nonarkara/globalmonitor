@@ -272,12 +272,23 @@ export async function handleApiRequest(request, env, next) {
 
         if (url.pathname === '/api/sentiment') {
             const theater = url.searchParams.get('theater') || 'middleeast';
-            const result = await useCached(
-                `gdelt:${theater}`,
-                30 * 60 * 1000,
-                () => fetchGdeltSentiment(theater),
-                (p) => Array.isArray(p?.timeline) && p.timeline.length > 0
-            );
+            let result;
+            try {
+                result = await useCached(
+                    `gdelt:${theater}`,
+                    30 * 60 * 1000,
+                    () => fetchGdeltSentiment(theater),
+                    (p) => Array.isArray(p?.timeline) && p.timeline.length > 0
+                );
+            } catch (error) {
+                // GDELT is slow and rate-limits shared addresses. Say so with the
+                // same shape and no points, not a 500.
+                return jsonResponse(
+                    { timeline: [], query: null, fetchedAt: null, unavailable: true, error: error.message },
+                    200,
+                    { status: 'offline', source: 'gdelt', cache: 'miss' }
+                );
+            }
             if (result.meta.cache !== 'hit') upsertSentimentReadings(result.payload).catch(() => {});
             return jsonResponse(result.payload, 200, result.meta);
         }
