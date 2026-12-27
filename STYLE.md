@@ -317,7 +317,11 @@ were the cable registry and the cyclone, the two that say what the new marks
 ARE. It is capped at 620px now, which holds all eight rows at 1440, and the
 live check measures that nothing is hidden.
 
-**On a phone the plate is a list that scrolls, and it says so.** A 196px
+**On a phone the plate starts closed.** It is one button, so the map has the
+screen; the button still names what on the map is not live ("Sources · sample
+events"). The credit line folds to its own button after five seconds.
+
+**Opened on a phone, the plate is a list that scrolls, and it says so.** A 196px
 plate on a 390px phone cannot hold eight stacked readings and their
 qualifications without covering the map it is annotating. The desktop promise
 is the one that binds — every reading and every qualification visible at once

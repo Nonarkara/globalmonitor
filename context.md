@@ -166,6 +166,9 @@ Pattern: extend [server/lib/supabase.mjs](server/lib/supabase.mjs) with an `upse
 - GitHub Actions may be disabled on the account; if so, deploy Cloudflare manually with Wrangler.
 
 ## Ship tracking (AIS)
+- **aisstream.io ends on 2026-12-31** (its own README). After that `AISSTREAM_API_KEY` stops working, the last ship snapshot ages out after 48 h, and Asian waters need a new source (AISHub asks for your own receiver).
+- **AIS box order (2026-12-28)**: aisstream corners are `[latitude, longitude]`. They were sent lon-first, so every Asian box was off the planet. Fixed; not yet verified with a live key.
+- **Live aircraft over the snapshot (2026-12-28)**: the worldwide call asks adsb.lol for 13 Asian circles and lays them over the OpenSky snapshot. adsb.lol allows about ten quick asks per address, so a whole-world live sweep is not possible; the payload stays `stale`.
 - **Axiom positions removed (2026-12-24, owner's decision)**: Axiom now answers 403 `raw_positions_not_shared`, because its suppliers do not let it pass positions on. `public/data/ais/ais-snapshot.json` is kept but empty: `pages-release.mjs` needs the file, and Cloudflare Pages keeps serving a deleted asset for up to a week. `refresh:ais` no longer asks Axiom. With too few ships it warns and exits 0, so the aircraft refresh still runs. This overrides the Axiom notes below.
 - **Pages production fallback (2026-06-23)**: When aisstream WebSocket is silent (`rawSeen=0`, see aisstream/issues#178) and no static snapshot is deployed, `/api/vessels` falls back to **Axiom Overwatch REST** (`axiomoverwatch.io/api/v1/positions/latest`) — no API key, CC-BY 4.0, ~20K global vessels, 15 min cache.
 - **Axiom Overwatch**: Free REST global AIS snapshot. Signup: **none required**. Docs: https://docs.axiomancer.io/overwatch/api/vessels — rate limit 60/min, 1,000/day per IP.

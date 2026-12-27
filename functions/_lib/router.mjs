@@ -40,6 +40,7 @@ import {
     upsertMarketQuotes,
     upsertSentimentReadings
 } from '../../server/lib/supabase.mjs';
+import { fetchAirplanesLivePayload, overlayLive } from '../../server/lib/airplanesLive.mjs';
 import { getSharedCache, recordHealth, useCached, getCacheEntries, getLoaderHealth } from './cache.mjs';
 import { fetchVesselsPayload } from './vessels.mjs';
 import { jsonResponse, optionsResponse } from './response.mjs';
@@ -489,7 +490,11 @@ export async function handleApiRequest(request, env, next) {
                     if ((livePayload.features?.length ?? 0) >= minCount || theater !== 'global') {
                         return livePayload;
                     }
-                    return fetchFlightSnapshot(request, livePayload, next);
+                    const [snapshot, asia] = await Promise.all([
+                        fetchFlightSnapshot(request, livePayload, next),
+                        fetchAirplanesLivePayload('asia'),
+                    ]);
+                    return snapshot.meta?.stale ? overlayLive(snapshot, asia) : snapshot;
                 },
                 (p) => p?.type === 'FeatureCollection' && (p.features?.length ?? 0) >= minCount
             );
@@ -499,7 +504,8 @@ export async function handleApiRequest(request, env, next) {
             return jsonResponse(result.payload, 200, {
                 ...result.meta,
                 status: result.payload?.meta?.stale ? 'stale' : (result.meta?.status || 'live'),
-                updatedAt: result.payload?.meta?.source === 'opensky-snapshot'
+                // Part or all of a snapshot answer is as old as the snapshot.
+                updatedAt: result.payload?.meta?.source?.includes('opensky-snapshot')
                     ? result.payload.meta.collectedAt || null
                     : result.meta.updatedAt,
             });

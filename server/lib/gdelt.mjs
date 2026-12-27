@@ -81,19 +81,19 @@ const requestTimeline = async (query, timeoutMs) => {
     };
 };
 
-export const fetchGdeltSentiment = async (theater = 'indopacific') => {
+export const fetchGdeltSentiment = async (theater = 'indopacific', timeoutMs = 9000) => {
     const raw = THEATER_QUERIES[theater] || THEATER_QUERIES.indopacific;
     // GDELT requires OR'd terms to be parenthesised.
     const query = `(${raw})`;
 
     try {
-        return await requestTimeline(query, 9000);
+        return await requestTimeline(query, timeoutMs);
     } catch (err) {
         if (err.retryable) {
             // GDELT asks for one request every five seconds.
             await sleep(5200);
             try {
-                return await requestTimeline(query, 9000);
+                return await requestTimeline(query, timeoutMs);
             } catch (retryErr) {
                 console.error('GDELT error (after retry):', retryErr.message);
                 throw retryErr;

@@ -744,6 +744,11 @@ const MapContainer = ({
             map.once('idle', repaint);
             window.setTimeout(repaint, 250);
             window.setTimeout(repaint, 1000);
+            // Phone: show the credit, then fold it to its button (OSM allows 5 s).
+            if (window.matchMedia('(max-width: 720px)').matches) {
+                window.setTimeout(() => map.getContainer()
+                    .querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'), 5000);
+            }
         }
     }, []);
 
@@ -1157,8 +1162,13 @@ const MapContainer = ({
     };
     // Offline is not calm. A feed that ERRORED is not a feed that found
     // nothing: the plate has to say which of the two it is.
+    // Live positions near Asian hubs sit on an older worldwide snapshot, and
+    // each keeps its own age. adsb.lol is ODbL, so it is named.
+    const flightsPartLive = globalFlightsData?.meta?.liveCount > 0;
     const flightSourceLabel = visibleFlightCount > 0
-        ? `ADS-B · ${ageLabel(flightCollectedAt) || 'age unknown'}`
+        ? (flightsPartLive
+            ? `ADS-B · Asian hubs from adsb.lol, ${ageLabel(globalFlightsData.meta.liveFetchedAt) || 'age unknown'} · rest ${ageLabel(flightCollectedAt) || 'age unknown'}`
+            : `ADS-B · ${ageLabel(flightCollectedAt) || 'age unknown'}`)
         : (flightsResource.isLoading
             ? 'Loading ADS-B…'
             : flightsResource.error
@@ -1206,6 +1216,12 @@ const MapContainer = ({
         }
         return worst;
     }, [aqiData]);
+    // Closed on a phone, the plate still says what on the map is not live.
+    const notLive = [
+        activeLayers.includes('conflicts') && acledCount > 0 && !acledLive && 'sample events',
+        flightsLayerActive && visibleFlightCount > 0 && globalFlightsData?.meta?.stale
+            && `${flightsPartLive ? 'some aircraft' : 'aircraft'} ${ageLabel(flightCollectedAt) || 'age unknown'}`,
+    ].filter(Boolean);
     const windMeta = windDrawnData?.meta;
     const typhoonMeta = typhoonResource.data?.meta;
 
@@ -3164,7 +3180,7 @@ const MapContainer = ({
             <div className="map-legend map-legend--traffic" data-narrow-open={narrowSourcesOpen}>
                 <button type="button" className="map-narrow-sources"
                     aria-expanded={narrowSourcesOpen} aria-controls="map-source-readings"
-                    onClick={() => setNarrowSourcesOpen(open => !open)}>Sources</button>
+                    onClick={() => setNarrowSourcesOpen(open => !open)}>{['Sources', ...notLive].join(' · ')}</button>
                 {/* "SOURCES", not "LIVE TRAFFIC" — an item below may read "2h old".
                     Two voices per row: the reading in the data face, its
                     provenance in the micro face underneath. The number is the
@@ -3246,7 +3262,8 @@ const MapContainer = ({
                                         ? (firmsMeta?.capped && Number(firmsMeta?.detectedInBox) > firmsCount
                                             ? `${firmsCount.toLocaleString()} of ${Number(firmsMeta.detectedInBox).toLocaleString()} thermal detections`
                                             : `${firmsCount.toLocaleString()} thermal detections`)
-                                        : 'No thermal detections'}
+                                        : firmsMeta?.source ? 'No thermal detections'
+                                            : firmsResource.isLoading ? 'Loading thermal' : 'Thermal unavailable'}
                                 </span>
                                 <span className="map-legend-meta">
                                     <LegendClasses marks={LEGEND_KEY.thermal} />
@@ -3254,7 +3271,7 @@ const MapContainer = ({
                                         ? `VIIRS · ${ageLabel(firmsMeta?.fetchedAt) || 'age unknown'}`
                                         : firmsMeta?.source
                                             ? FIRMS_SOURCE_LABELS[firmsMeta.source] || String(firmsMeta.source).replace(/_/g, ' ')
-                                            : 'no FIRMS key — nothing shown')}
+                                            : firmsResource.isLoading ? 'NASA FIRMS' : 'thermal feed did not answer')}
                                 </span>
                             </span>
                         </div>

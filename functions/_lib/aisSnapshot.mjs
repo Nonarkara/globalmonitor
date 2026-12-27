@@ -9,8 +9,12 @@ const MAX_VESSELS = 8000;
 const RETRY_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 1500;
 
-/** aisstream.io JS example: [[minLon, minLat], [maxLon, maxLat]] per corner */
-const box = (minLon, minLat, maxLon, maxLat) => [[minLon, minLat], [maxLon, maxLat]];
+/**
+ * aisstream takes each corner as [latitude, longitude] (their Python example).
+ * Arguments here stay lon-first like the rest of the map code. Sent lon-first,
+ * every Asian box had a latitude over 90 and no Asian ship ever arrived.
+ */
+export const box = (minLon, minLat, maxLon, maxLat) => [[minLat, minLon], [maxLat, maxLon]];
 
 const VESSEL_BOXES = [
     box(-180, -90, 180, 90),
@@ -264,7 +268,8 @@ export async function fetchAisSnapshot(apiKey, {
         };
 
         try {
-            const wsOptions = useNodeEvents ? { perMessageDeflate: false } : undefined;
+            // Compression stays on: aisstream requires it for full message bandwidth.
+            const wsOptions = useNodeEvents ? { perMessageDeflate: true } : undefined;
             bindSocket(new WebSocketImpl(AIS_STREAM_URL, wsOptions));
         } catch (err) {
             streamError = err?.message || 'websocket_init_failed';

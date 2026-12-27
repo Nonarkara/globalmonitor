@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Activity } from 'lucide-react';
 import { useLiveResource } from '../hooks/useLiveResource';
-import { fetchBackendJson } from '../services/backendClient.js';
+import { fetchGdeltSentiment } from '../services/gdelt.js';
 import DataStatus from './DataStatus';
 
 const EMPTY_TIMELINE = [];
@@ -35,11 +35,12 @@ const formatStamp = (value) => {
 const CAPTION_STYLE = { fontSize: 'var(--type-micro)', color: 'var(--ink-3)', fontFamily: 'var(--font-mono)' };
 
 const SentimentChart = ({ viewMode = 'middleeast' }) => {
-    const fetcher = useCallback(() => fetchBackendJson('/api/sentiment', { theater: viewMode }), [viewMode]);
+    const fetcher = useCallback(() => fetchGdeltSentiment(viewMode), [viewMode]);
 
     const { data, lastUpdated, isLoading, isRefreshing, isStale, isSample, error, retryCount, refresh } = useLiveResource(fetcher, {
         cacheKey: `gdelt-sentiment:${viewMode}`,
         intervalMs: 30 * 60 * 1000,
+        maxRetries: 1, // GDELT asks for one request every five seconds
         isUsable: (d) => d?.timeline?.length >= 3
     });
 

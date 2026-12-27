@@ -46,7 +46,7 @@ try {
         if (geometry.share < .6 || geometry.overflow > 1 || geometry.escaped.length)
             failures.push({ width, height, scale, geometry });
         if (width === 320 && scale === 1) {
-            const sources = page.getByRole('button', { name: 'Sources', exact: true });
+            const sources = page.getByRole('button', { name: /^Sources/ });
             await sources.focus();
             await page.keyboard.press('Enter');
             assert.equal(await sources.getAttribute('aria-expanded'), 'true');

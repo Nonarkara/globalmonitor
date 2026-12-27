@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AIS_BOXES_BY_THEATER, fetchAisSnapshotWithRetry } from '../functions/_lib/aisSnapshot.mjs';
+import { box, fetchAisSnapshotWithRetry } from '../functions/_lib/aisSnapshot.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -46,16 +46,19 @@ const countInAsia = (list) => list.filter((f) => {
     const [lon, lat] = f?.geometry?.coordinates || [];
     return lon >= ASIA[0] && lon <= ASIA[2] && lat >= ASIA[1] && lat <= ASIA[3];
 }).length;
-const MIN_ASIA_VESSELS = 500;
+// Enough to be worth drawing. Every refresh starts from the committed empty file,
+// so there is no better snapshot to protect by demanding more.
+const MIN_ASIA_VESSELS = 50;
 
 // Axiom Overwatch is not asked: its suppliers do not let it pass positions on, and
 // this file is public. That leaves aisstream, whose free feed follows receiver
-// density: 7,067 vessels on 2026-08-18, none in Asia. Hence the floor above.
+// density, and which closes on 2026-12-31 (github.com/aisstream/aisstream).
 if (countInAsia(features) < MIN_ASIA_VESSELS && apiKey.length >= 8) {
     collectMs = Number(process.env.AIS_COLLECT_MS) || 180_000;
     console.log(`[refresh-ais-snapshot] Collecting from aisstream WebSocket (${collectMs / 1000}s)…`);
     const result = await fetchAisSnapshotWithRetry(apiKey, {
-        boundingBoxes: AIS_BOXES_BY_THEATER.indopacific,
+        // The Asia box counted above, plus the Gulf theater.
+        boundingBoxes: [box(...ASIA), box(24, 10, 65, 42)],
         timeoutMs: collectMs,
         maxVessels: 8000,
         maxAttempts: 1,

@@ -65,6 +65,19 @@
     "apiEndpoint": "/api/quakes"
   },
   {
+    "id": "adsb-lol",
+    "name": "adsb.lol",
+    "fullName": "adsb.lol ADS-B",
+    "type": "Flight Tracking",
+    "url": "https://adsb.lol",
+    "reliability": 7,
+    "updateFrequency": "Real-time ADS-B, cached 15 minutes",
+    "cacheTTL": "15 minutes",
+    "methodology": "Crowd-sourced receivers, ODbL licence. 250 nm circles around Asian hubs are laid over the worldwide OpenSky snapshot; where no circle returns aircraft, the snapshot stands and keeps its own age.",
+    "coverage": "Asian hubs live; theater views; rest of the world from the snapshot",
+    "apiEndpoint": "/api/flights"
+  },
+  {
     "id": "airplanes-live",
     "name": "Airplanes.live",
     "fullName": "Airplanes.live ADS-B",

@@ -56,7 +56,7 @@ Longer architecture, source list, and Cloudflare caveats: [`docs/HOW-IT-WORKS.md
 
 ## 5. How to run / fork
 
-Requires **Node 20** (CI and Docker) and npm. No private endpoints are required.
+Requires **Node 22.12+** (as CI does; see `.nvmrc`) and npm. No private endpoints are required.
 
 ```bash
 git clone https://github.com/Nonarkara/globalmonitor.git

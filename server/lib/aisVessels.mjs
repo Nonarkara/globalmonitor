@@ -38,9 +38,10 @@ let reconnect_timer = null;
 
 const SUBSCRIBE_MSG = () => ({
     APIkey: process.env.AISSTREAM_API_KEY || '',
+    // aisstream corners are [latitude, longitude].
     BoundingBoxes: VESSEL_BOXES.map(([minLon, minLat, maxLon, maxLat]) => [
-        [minLon, minLat],
-        [maxLon, maxLat],
+        [minLat, minLon],
+        [maxLat, maxLon],
     ]),
 });
 

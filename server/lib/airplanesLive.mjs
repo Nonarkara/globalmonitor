@@ -20,7 +20,8 @@ const THEATER_BOUNDS = {
     indopacific: { lamin: -10, lomin: 90, lamax: 25, lomax: 135 },
     eastasia: { lamin: 18, lomin: 100, lamax: 47, lomax: 148 },
     southasia: { lamin: 5, lomin: 60, lamax: 37, lomax: 92 },
-    thailand: { lamin: 5, lomin: 97, lamax: 21, lomax: 106 }
+    thailand: { lamin: 5, lomin: 97, lamax: 21, lomax: 106 },
+    asia: { lamin: -12, lomin: 40, lamax: 55, lomax: 150 }
 };
 
 /** Overlapping 250 nm circles to cover each theater bbox. */
@@ -78,6 +79,23 @@ const THEATER_QUERY_POINTS = {
         { lat: 18.79, lon: 98.98 },   // Chiang Mai
         { lat: 7.88, lon: 98.39 },    // Phuket
         { lat: 16.44, lon: 102.83 },  // Khon Kaen
+    ],
+    // Laid over the worldwide snapshot. adsb.lol allows about ten quick asks
+    // from one address, so the home region goes first.
+    asia: [
+        { lat: 14.0, lon: 100.0 },  // Bangkok
+        { lat: 1.35, lon: 103.82 }, // Singapore
+        { lat: 22.3, lon: 114.2 },  // Hong Kong / Pearl River
+        { lat: 14.6, lon: 121.0 },  // Manila
+        { lat: 35.0, lon: 137.0 },  // Japan
+        { lat: -6.2, lon: 106.85 }, // Jakarta
+        { lat: 25.0, lon: 121.5 },  // Taiwan Strait
+        { lat: 10.8, lon: 106.7 },  // Ho Chi Minh City
+        { lat: 31.2, lon: 121.5 },  // Shanghai
+        { lat: 37.0, lon: 127.0 },  // Korea
+        { lat: 28.6, lon: 77.2 },   // Delhi
+        { lat: 19.1, lon: 72.9 },   // Mumbai
+        { lat: 25.0, lon: 55.0 },   // Gulf
     ]
 };
 
@@ -94,12 +112,12 @@ const READSB_HOSTS = [
     'https://api.adsb.lol/v2/point'
 ];
 
-const fetchPointFrom = async (base, lat, lon, attempt = 0) => {
+const fetchPointFrom = async (base, lat, lon, retries = 3, attempt = 0) => {
     const url = `${base}/${lat}/${lon}/${MAX_RADIUS_NM}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-    if (res.status === 429 && attempt < 3) {
+    if (res.status === 429 && attempt < retries) {
         await sleep(1500 * (attempt + 1));
-        return fetchPointFrom(base, lat, lon, attempt + 1);
+        return fetchPointFrom(base, lat, lon, retries, attempt + 1);
     }
     if (!res.ok) throw new Error(`${new URL(base).host} ${res.status}`);
     const data = await res.json();
@@ -110,11 +128,11 @@ const fetchPointFrom = async (base, lat, lon, attempt = 0) => {
 // the real provider instead of claiming airplanes.live when adsb.lol served it.
 const answeredHosts = new Set();
 
-const fetchPoint = async (lat, lon) => {
+const fetchPoint = async (lat, lon, { hosts = READSB_HOSTS, retries } = {}) => {
     let lastError;
-    for (const base of READSB_HOSTS) {
+    for (const base of hosts) {
         try {
-            const ac = await fetchPointFrom(base, lat, lon);
+            const ac = await fetchPointFrom(base, lat, lon, retries);
             answeredHosts.add(new URL(base).host.replace(/^api\./, ''));
             return ac;
         } catch (error) {
@@ -160,6 +178,10 @@ export const fetchAirplanesLivePayload = async (theater = 'global') => {
     const points = THEATER_QUERY_POINTS[resolved] || THEATER_QUERY_POINTS.global;
     const byHex = new Map();
     const pointErrors = [];
+    const answered = [];
+    // The overlay asks adsb.lol only (airplanes.live refuses) and retries once,
+    // so it stays well inside a Worker's 50 subrequests.
+    const options = resolved === 'asia' ? { hosts: [READSB_HOSTS[1]], retries: 1 } : {};
 
     try {
         // Staggered parallel fetches — sequential 1.5s gaps exceeded Workers wall-clock
@@ -168,17 +190,19 @@ export const fetchAirplanesLivePayload = async (theater = 'global') => {
         const results = await Promise.allSettled(
             points.map((point, index) =>
                 Promise.race([
-                    sleep(index * REQUEST_STAGGER_MS).then(() => fetchPoint(point.lat, point.lon)),
+                    sleep(index * REQUEST_STAGGER_MS).then(() => fetchPoint(point.lat, point.lon, options)),
                     deadline
                 ])
             )
         );
 
-        for (const result of results) {
+        for (const [index, result] of results.entries()) {
             if (result.status === 'rejected') {
                 pointErrors.push(result.reason?.message || 'point fetch failed');
                 continue;
             }
+            // An empty circle is no coverage, not an empty sky.
+            if (result.value.length > 0) answered.push(points[index]);
             for (const ac of result.value) {
                 if (ac.lat == null || ac.lon == null) continue;
                 if (!inBounds(ac.lat, ac.lon, bounds)) continue;
@@ -197,6 +221,7 @@ export const fetchAirplanesLivePayload = async (theater = 'global') => {
                 fetchedAt: new Date().toISOString(),
                 source: answeredHosts.size ? [...answeredHosts].join('+') : 'airplanes.live',
                 coverage: resolved === 'global' ? 'worldwide' : resolved,
+                answered,
                 ...(features.length === 0 && pointErrors.length ? { error: pointErrors[0] } : {})
             }
         };
@@ -215,4 +240,36 @@ export const fetchAirplanesLivePayload = async (theater = 'global') => {
             }
         };
     }
+};
+
+const distanceNm = ([lon, lat], point) => {
+    const rad = Math.PI / 180;
+    const h = Math.sin((point.lat - lat) * rad / 2) ** 2
+        + Math.cos(lat * rad) * Math.cos(point.lat * rad) * Math.sin((point.lon - lon) * rad / 2) ** 2;
+    return 6880 * Math.asin(Math.sqrt(h));
+};
+
+/**
+ * Live positions over an older worldwide snapshot. Inside a circle that
+ * returned aircraft, only the live aircraft are kept, so no old ghost sits beside its
+ * new self; everywhere else the snapshot stands, and the payload stays `stale`.
+ */
+export const overlayLive = (snapshot, live) => {
+    if (!live?.features?.length) return snapshot;
+    const liveHex = new Set(live.features.map((feature) => feature.properties.hex));
+    const older = snapshot.features.filter((feature) => !liveHex.has(feature.properties?.hex)
+        && !live.meta.answered.some((point) => distanceNm(feature.geometry.coordinates, point) <= MAX_RADIUS_NM));
+    const features = [...live.features, ...older];
+    return {
+        ...snapshot,
+        features,
+        meta: {
+            ...snapshot.meta,
+            source: 'adsb.lol+opensky-snapshot',
+            stale: true,
+            count: features.length,
+            liveCount: live.features.length,
+            liveFetchedAt: live.meta.fetchedAt,
+        },
+    };
 };
