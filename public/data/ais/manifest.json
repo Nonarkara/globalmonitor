@@ -4,8 +4,9 @@
     "file": "ais-snapshot.json",
     "label": "AIS vessel positions",
     "aoi": "global",
-    "collectedAt": "2026-06-23T01:10:19.825Z",
-    "vesselCount": 20000,
+    "collectedAt": null,
+    "vesselCount": 0,
+    "asiaVesselCount": 0,
     "refreshHint": "node scripts/refresh-ais-snapshot.mjs (cron every 15 min recommended)"
   }
 ]

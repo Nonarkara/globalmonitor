@@ -1,16 +1,15 @@
 #!/usr/bin/env node
 /**
  * Collect AIS vessels and write static snapshot for Cloudflare Pages.
- * Primary: aisstream.io WebSocket (Node). Fallback: Axiom Overwatch REST (no key).
+ * Source: aisstream.io WebSocket (Node).
  *
  * Usage: node scripts/refresh-ais-snapshot.mjs
- * Requires: AISSTREAM_API_KEY in .env.local (optional if Axiom fallback succeeds)
+ * Requires: AISSTREAM_API_KEY in .env.local
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AIS_BOXES_BY_THEATER, fetchAisSnapshotWithRetry } from '../functions/_lib/aisSnapshot.mjs';
-import { fetchAxiomGlobalSnapshot } from '../server/lib/axiomOverwatch.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -57,18 +56,11 @@ if (apiKey.length >= 8) {
     console.warn('[refresh-ais-snapshot] No AISSTREAM_API_KEY — skipping WebSocket');
 }
 
+// Axiom Overwatch is not asked: its suppliers do not let it pass positions on
+// (owner, 2026-12-24), and this file is public. No ships is better than old ones.
 if (features.length === 0) {
-    console.log('[refresh-ais-snapshot] Trying Axiom Overwatch REST fallback…');
-    const axiom = await fetchAxiomGlobalSnapshot();
-    features = axiom.features || [];
-    if (features.length > 0) {
-        source = 'axiom-overwatch.io';
-        collectMs = null;
-        console.log(`[refresh-ais-snapshot] Axiom returned ${features.length} vessels (truncated=${axiom.truncated})`);
-    } else {
-        console.error('[refresh-ais-snapshot] No vessels collected:', axiom.error || 'unknown');
-        process.exit(1);
-    }
+    console.log('::warning title=Ships not refreshed::aisstream returned no vessels');
+    process.exit(1);
 }
 
 const collectedAt = new Date().toISOString();

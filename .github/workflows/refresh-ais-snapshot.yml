@@ -13,6 +13,9 @@ permissions:
 
 jobs:
   refresh-deploy:
+    # This file deploys the FLAGSHIP project. Inert on this branch, so a manual
+    # run here cannot overwrite it with the World Console.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
