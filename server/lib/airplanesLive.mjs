@@ -24,13 +24,22 @@ const THEATER_BOUNDS = {
 /** Overlapping 250 nm circles to cover each theater bbox. */
 const THEATER_QUERY_POINTS = {
     global: [
+        // Middle East first: this is the World Console's home view, and one Gulf
+        // point left the Levant, Iraq, Iran and Egypt with no aircraft at all.
+        { lat: 26.0, lon: 50.0 },      // Gulf
+        { lat: 33.5, lon: 36.0 },      // Levant
+        { lat: 30.0, lon: 32.0 },      // Egypt / Sinai
+        { lat: 24.0, lon: 54.0 },      // UAE / Oman
+        { lat: 29.0, lon: 48.0 },      // Kuwait / S Iraq
+        { lat: 22.0, lon: 38.0 },      // Red Sea
+        { lat: 38.0, lon: 36.0 },      // Turkey
+        { lat: 34.0, lon: 52.0 },      // Iran
         { lat: 40.0, lon: -100.0 },  // North America central
         { lat: 45.0, lon: -70.0 },   // US East / Atlantic
         { lat: 60.0, lon: -150.0 },  // Alaska / North Pacific
         { lat: 51.0, lon: 0.0 },       // UK / Western Europe
         { lat: 48.0, lon: 10.0 },      // Central Europe
         { lat: 55.0, lon: 37.0 },      // Eastern Europe / Russia west
-        { lat: 25.0, lon: 55.0 },      // Gulf / Middle East
         { lat: 30.0, lon: 80.0 },      // South Asia
         { lat: 35.0, lon: 135.0 },     // Japan
         { lat: 20.0, lon: 110.0 },     // Southeast Asia
