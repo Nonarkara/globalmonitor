@@ -13,7 +13,7 @@ import { fetchMacroEconomy } from '../services/worldBank';
 import { fetchAirQuality } from '../services/airQuality';
 import { fetchFirmsData } from '../services/firms';
 import { fetchWind, fetchTransportWind } from '../services/wind';
-import { fetchTyphoon } from '../services/typhoon';
+import { currentTyphoon, fetchTyphoon, isTyphoonBulletin } from '../services/typhoon';
 import { windBarbs } from '../utils/windBarbs';
 import { fetchInfrastructure } from '../services/infrastructure';
 import { fetchAirportLocations } from '../services/airports.js';
@@ -991,8 +991,9 @@ const MapContainer = ({
         cacheKey: 'map:typhoon',
         enabled: activeLayers.includes('typhoon'),
         intervalMs: 30 * 60 * 1000,
-        isUsable: hasFeatureData
+        isUsable: isTyphoonBulletin
     });
+    const typhoon = currentTyphoon(typhoonResource.data);
     const infraResource = useLiveResource(useCallback(() => fetchInfrastructure(), []), {
         cacheKey: 'map:infrastructure',
         enabled: activeLayers.includes('infrastructure'),
@@ -1223,7 +1224,7 @@ const MapContainer = ({
             && `${flightsPartLive ? 'some aircraft' : 'aircraft'} ${ageLabel(flightCollectedAt) || 'age unknown'}`,
     ].filter(Boolean);
     const windMeta = windDrawnData?.meta;
-    const typhoonMeta = typhoonResource.data?.meta;
+    const typhoonMeta = typhoon?.meta;
 
     const legendVisible = flightsLayerActive || vesselsLayerActive
         || activeLayers.includes('firms') || activeLayers.includes('conflicts')
@@ -1843,8 +1844,8 @@ const MapContainer = ({
                     The gale and storm areas are the analyst's quadrant radii,
                     not a measured wind swath; the track is a forecast after
                     the last observed centre. The plate says which is which. */}
-                {activeLayers.includes('typhoon') && typhoonResource.data?.features?.length > 0 && (
-                    <Source id="typhoon-data" type="geojson" data={typhoonResource.data}>
+                {activeLayers.includes('typhoon') && typhoon?.features.length > 0 && (
+                    <Source id="typhoon-data" type="geojson" data={typhoon}>
                         <Layer
                             id="typhoon-gale-fill"
                             type="fill"
@@ -3383,7 +3384,7 @@ const MapContainer = ({
                                         ? `${typhoonMeta.stormName} · ${typhoonMeta.maxWindKt ?? '—'} kt`
                                         : typhoonResource.error
                                             ? 'Cyclone bulletin unavailable'
-                                            : 'No tropical cyclone')}
+                                            : typhoon ? 'No tropical cyclone' : 'Checking cyclone bulletin…')}
                                 </span>
                                 <span className="map-legend-meta">
                                     {typhoonMeta?.stormName ? (
@@ -3396,7 +3397,9 @@ const MapContainer = ({
                                             <span data-claim="cyclone-provenance">JMA analysis — not a raw satellite retrieval</span>
                                         </>
                                     ) : (
-                                        <span>{typhoonMeta?.note || 'JMA bulletin unavailable'}</span>
+                                        <span>{typhoon
+                                            ? bindSeparators(`JMA · read ${compactUtc(typhoonMeta.fetchedAt)}`)
+                                            : typhoonResource.error ? 'JMA bulletin unavailable' : 'JMA'}</span>
                                     )}
                                 </span>
                             </span>
